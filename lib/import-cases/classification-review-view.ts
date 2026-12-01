@@ -58,6 +58,14 @@ export type ClassificationReviewView = {
   proposedHsCode: string | null;
   /** A code that was found but dropped because it does not fit the product. */
   rejectedCode: { hsCode: string; reasons: string[] } | null;
+  /** A remembered approval shown as evidence (never auto-final). */
+  decisionMemory: { match: "exact" | "fuzzy"; approvalCount: number; sample: string } | null;
+  customsDeclaration: {
+    hsCode: string;
+    declarationNumber: string | null;
+    itemNumber: string | null;
+    description?: string;
+  } | null;
   alternatives: ReviewAlternativeView[];
 };
 
@@ -155,6 +163,36 @@ export function buildClassificationReviewView(
                   (r): r is string => typeof r === "string",
                 )
               : [],
+          }
+        : null,
+    decisionMemory:
+      isRecord(review?.decisionMemory) &&
+      (review.decisionMemory.match === "exact" || review.decisionMemory.match === "fuzzy")
+        ? {
+            match: review.decisionMemory.match,
+            approvalCount: Number(review.decisionMemory.approvalCount) || 0,
+            sample:
+              typeof review.decisionMemory.sample === "string"
+                ? review.decisionMemory.sample
+                : "",
+          }
+        : null,
+    customsDeclaration:
+      isRecord(review?.customsDeclaration) && typeof review.customsDeclaration.hsCode === "string"
+        ? {
+            hsCode: review.customsDeclaration.hsCode,
+            declarationNumber:
+              typeof review.customsDeclaration.declarationNumber === "string"
+                ? review.customsDeclaration.declarationNumber
+                : null,
+            itemNumber:
+              typeof review.customsDeclaration.itemNumber === "string"
+                ? review.customsDeclaration.itemNumber
+                : null,
+            description:
+              typeof review.customsDeclaration.description === "string"
+                ? review.customsDeclaration.description
+                : undefined,
           }
         : null,
     alternatives,

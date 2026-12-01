@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { vddReferenceRecords } from "@/db/schema";
 import { scoreVddMatch, type VddScoredMatch } from "./score-match";
 import type { VddSearchProfile } from "./search-profile";
+import { normalizeProductKey } from "@/lib/hs-decision-memory/normalize";
 
 const DEFAULT_CANDIDATE_POOL = 200;
 const DEFAULT_LIMIT = 20;
@@ -203,4 +204,63 @@ export function summarizeVddEvidence(matches: VddScoredMatch[]): {
     hsCodeConsensus,
     evidenceText,
   };
+}
+
+export type CustomsDeclarationEvidence = {
+  hsCode: string;
+  digits: string;
+  count: number;
+  declarationNumber: string | null;
+  itemNumber: string | null;
+  description: string;
+  assessedUnitPrice: string | null;
+  declaredUnitPrice: string | null;
+};
+
+/**
+ * VDD / customs rows whose inner description matches this product name after
+ * pack/qty words are stripped. A customs line may bundle several products, so
+ * we match per description row and keep the declaration number as the source.
+ * Suggestion only: never a final code.
+ */
+export function customsDeclarationEvidence(
+  matches: VddScoredMatch[] | undefined,
+  names: ReadonlyArray<string | null | undefined>,
+): CustomsDeclarationEvidence | null {
+  const wanted = new Set(
+    names.map((n) => normalizeProductKey(n)).filter((n) => n.length >= 2),
+  );
+  if (!matches?.length || wanted.size === 0) return null;
+
+  const hits = matches.filter((m) => {
+    const key = normalizeProductKey(
+      m.record.commercialDescription || m.record.commonName,
+    );
+    return key.length >= 2 && wanted.has(key);
+  });
+  if (hits.length === 0) return null;
+
+  const byCode = new Map<string, CustomsDeclarationEvidence>();
+  for (const m of hits) {
+    const digits = m.record.hsCode.replace(/\D/g, "").slice(0, 10);
+    if (digits.length < 6) return null;
+    const key = digits.slice(0, 8);
+    const entry = byCode.get(key);
+    if (entry) entry.count += 1;
+    else {
+      byCode.set(key, {
+        hsCode: m.record.hsCode,
+        digits: key,
+        count: 1,
+        declarationNumber: m.record.declarationNumber ?? null,
+        itemNumber: m.record.itemNumber ?? null,
+        description:
+          m.record.commercialDescription || m.record.commonName || "",
+        assessedUnitPrice: m.record.assessedUnitPrice ?? null,
+        declaredUnitPrice: m.record.declaredUnitPrice ?? null,
+      });
+    }
+  }
+  if (byCode.size !== 1) return null;
+  return [...byCode.values()][0];
 }

@@ -272,6 +272,13 @@ export const vddNavLink: NavLink = {
   icon: icons.vdd,
 };
 
+export const decisionsNavLink: NavLink = {
+  href: "/dashboard/decisions",
+  label: "Past decisions",
+  exact: false,
+  icon: icons.vdd,
+};
+
 export const hsCodeSearchNavLink: NavLink = {
   href: "/dashboard/tools/hs-code-search",
   label: "HS code search",
@@ -364,6 +371,7 @@ export function getDashboardNavGroups(
       demoRequestsNavLink,
       adminNavLink,
       vddNavLink,
+      decisionsNavLink,
     );
   }
   if (managementLinks.length > 0) {

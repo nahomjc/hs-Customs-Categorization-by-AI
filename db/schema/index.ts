@@ -33,3 +33,4 @@ export * from "./vddCustomFields";
 export * from "./hsCodeSearchLogs";
 export * from "./hsChapterNotes";
 export * from "./importColumnMappings";
+export * from "./hsDecisionMemory";

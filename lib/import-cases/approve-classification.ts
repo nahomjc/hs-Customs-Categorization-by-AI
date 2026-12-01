@@ -15,6 +15,7 @@ import { findInCacheSync, getHsReferenceCacheRows } from "@/lib/hsReferenceCache
 import { loadSupplierHsByProduct } from "./product-context-load";
 import { lookupTariffForHsCode, parseDutyRate, dutyRateOtherCharges } from "./tariff-lookup";
 import { writeAuditLog } from "./queries";
+import { recordHsDecision } from "@/lib/hs-decision-memory/record";
 
 export type ApproveClassificationInput = {
   candidateId?: string;
@@ -227,6 +228,21 @@ export async function approveProductClassification(
     newData: { hsCode, source },
     reason: input.reviewerReason ?? null,
   });
+  try {
+    await recordHsDecision({
+      tenantId,
+      description:
+        product.productName ?? product.normalizedDescription ?? product.rawDescription,
+      hsCode,
+      userId,
+      caseId,
+    });
+  } catch (error) {
+    console.warn(
+      "[HS decision memory] could not save this approval:",
+      error instanceof Error ? error.message : error,
+    );
+  }
 
   return { product: updatedProduct, classification };
 }

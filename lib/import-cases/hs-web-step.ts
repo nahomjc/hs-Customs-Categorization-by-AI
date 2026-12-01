@@ -65,7 +65,7 @@ export type ReviewAlternative = {
    * "supplier" = the supplier's own HS code from the invoice (a hint, may be wrong);
    * "vdd" = what earlier declarations with the exact same product name used.
    */
-  origin?: "supplier" | "vdd";
+  origin?: "supplier" | "vdd" | "customs" | "decision";
 };
 
 export type SuggestionReview = {
@@ -108,6 +108,20 @@ export type SuggestionReview = {
   };
   /** A quick AI check read the whole description and said the code fits despite the word. */
   keywordCleared?: { word?: string; note?: string };
+  /** A remembered approval for this (or a similar) product name. */
+  decisionMemory?: {
+    match: "exact" | "fuzzy";
+    approvalCount: number;
+    productKey: string;
+    sample: string;
+  };
+  /** A past customs declaration used as evidence (suggestion only). */
+  customsDeclaration?: {
+    hsCode: string;
+    declarationNumber: string | null;
+    itemNumber: string | null;
+    description?: string;
+  };
   /** Ranked, validated options (best first). */
   alternatives: ReviewAlternative[];
   web: WebSearchEvidence;
