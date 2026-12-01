@@ -4,6 +4,7 @@
  *   npm run test:export-sad
  */
 import assert from "node:assert/strict";
+import ExcelJS from "exceljs";
 import type { ImportCaseRow } from "../db/schema/importCases";
 import type { ImportProductRow } from "../db/schema/importProducts";
 import type { ProductGroupingRow } from "../db/schema/productGroupings";
@@ -185,6 +186,17 @@ async function main() {
   assert.ok(pdf.length > 100, "PDF buffer non-empty");
   assert.equal(pdf.subarray(0, 5).toString("utf8"), "%PDF-");
   assert.ok(xlsx.length > 100, "Excel buffer non-empty");
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(xlsx);
+  const items = wb.getWorksheet("Items");
+  const headerValues = (items?.getRow(1).values ?? []).map((cell) =>
+    typeof cell === "string" ? cell : "",
+  );
+  assert.ok(headerValues.includes("Welfare levy"));
+  assert.ok(headerValues.includes("Withholding"));
+  assert.ok(headerValues.includes("Tax total (invoice price)"));
+  assert.ok(headerValues.includes("Tax total (likely customs price)"));
+  assert.ok(headerValues.includes("Price risk"));
   console.log("PASS test-export-sad: buildSadDraft + PDF + Excel");
 }
 

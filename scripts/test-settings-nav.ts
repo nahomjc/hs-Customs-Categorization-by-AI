@@ -33,15 +33,22 @@ function test(name: string, fn: () => void) {
   }
 }
 
-test("settings tabs: VDD is gone, Channels stays admin-only", () => {
-  assert.deepEqual(visibleSettingsTabs(true).map((t) => t.id), ["general", "channels"]);
+test("settings tabs: VDD is gone, Channels and Import taxes stay admin-only", () => {
+  assert.deepEqual(visibleSettingsTabs(true).map((t) => t.id), [
+    "general",
+    "channels",
+    "import-taxes",
+  ]);
   assert.deepEqual(visibleSettingsTabs(false).map((t) => t.id), ["general"]);
   assert.equal(resolveSettingsTab("channels", true), "channels");
   assert.equal(resolveSettingsTab("channels", false), "general");
+  assert.equal(resolveSettingsTab("import-taxes", true), "import-taxes");
+  assert.equal(resolveSettingsTab("import-taxes", false), "general");
   assert.equal(resolveSettingsTab("vdd", true), "general", "old VDD tab no longer resolves in Settings");
   assert.equal(resolveSettingsTab(null, true), "general");
   assert.equal(resolveSettingsTab("nonsense", true), "general");
   assert.match(settingsTabDescription("channels", "admin"), /Telegram/);
+  assert.match(settingsTabDescription("import-taxes", "admin"), /Customs/);
   assert.match(settingsTabDescription("general", "client"), /notification/);
 });
 
@@ -152,13 +159,14 @@ test("smoke: tab bar markup (roles, aria, brand-blue active, no shadows)", () =>
     createElement(SettingsTabs, { tabs: visibleSettingsTabs(true), activeId: "channels", onSelect: () => {} }),
   );
   assert.ok(html.includes('role="tablist"') && html.includes('aria-label="Settings sections"'));
-  assert.equal((html.match(/role="tab"/g) ?? []).length, 2);
+  assert.equal((html.match(/role="tab"/g) ?? []).length, 3);
   assert.equal((html.match(/aria-selected="true"/g) ?? []).length, 1);
   assert.ok(html.includes('aria-controls="settings-panel-channels"') && html.includes('id="settings-tab-general"'));
   assert.ok(html.includes('tabindex="0"') && html.includes('tabindex="-1"'), "roving tabindex");
   assert.ok(html.includes("border-[#007bff]") && html.includes("text-[#007bff]"));
   assert.ok(html.includes("overflow-x-auto"), "scrolls sideways on small screens");
   assert.ok(html.includes("Profile and preferences") && html.includes("Telegram and SMS alerts"));
+  assert.ok(html.includes("Import taxes") && html.includes("Duty and tax rates"));
   assert.ok(!html.includes("VDD"));
   assert.ok(!/shadow-|NaN|undefined|null/.test(html));
 });

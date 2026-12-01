@@ -1,8 +1,10 @@
 import { normalizeDutyRate } from "./duty-format";
 
-/** One display format ("30%" / "Free"); text that is not a plain rate is kept as written. */
+/** One display format ("30%" / "Free"). Unclear bare numbers stay unconverted. */
 function tidyDuty(raw: string): string {
-  return normalizeDutyRate(raw).display || raw.trim();
+  const rate = normalizeDutyRate(raw);
+  if (rate.ambiguous) return "Unclear";
+  return rate.display || raw.trim();
 }
 
 /** Client-safe duty rate text from a stored tariff snapshot. */

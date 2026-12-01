@@ -25,9 +25,11 @@ export function parseDutyRate(
   const trimmed = dutyRate.trim();
   if (!trimmed) return null;
 
-  // percent as a number: "30%" and "0.35" (a fraction) both mean what they say
-  const { percent } = normalizeDutyRate(trimmed);
-  if (percent !== null) return percent.toFixed(4);
+  // percent as a number: "30%" and "0.35" (a fraction) both mean what they say.
+  // An unclear value such as "0.5" is not stored as a guessed percent.
+  const parts = normalizeDutyRate(trimmed);
+  if (parts.ambiguous) return null;
+  if (parts.percent !== null) return parts.percent.toFixed(4);
 
   const num = Number.parseFloat(trimmed.replace(/%/g, "").trim());
   return Number.isFinite(num) ? num.toFixed(4) : null;

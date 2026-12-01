@@ -1,5 +1,12 @@
 import ExcelJS from "exceljs";
+import type { ExcelGroupTaxRow, ExcelProductTaxRow } from "@/lib/import-taxes/excel-rows";
 import type { SadDraft } from "./export-sad";
+
+export type SadExcelTaxes = {
+  groups: ExcelGroupTaxRow[];
+  products: ExcelProductTaxRow[];
+  orderText: string;
+};
 
 function styleHeader(row: ExcelJS.Row) {
   row.font = { bold: true };
@@ -19,8 +26,11 @@ function addLabelValue(
   row.getCell(1).font = { bold: true };
 }
 
-/** SAD draft workbook: Header + Items (+ Unclassified). */
-export async function generateSadExcel(draft: SadDraft): Promise<Buffer> {
+/** SAD draft workbook: Header + Items (+ Taxes, Unclassified). */
+export async function generateSadExcel(
+  draft: SadDraft,
+  taxes?: SadExcelTaxes,
+): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   wb.creator = "Impact Logistics";
   wb.created = new Date();
@@ -58,6 +68,9 @@ export async function generateSadExcel(draft: SadDraft): Promise<Buffer> {
   addLabelValue(header, "Registration number & date", "");
   addLabelValue(header, "Assessment number & date", "");
   addLabelValue(header, "Receipt number & date", "");
+  if (taxes?.orderText) {
+    addLabelValue(header, "Tax calculation order", taxes.orderText);
+  }
 
   const items = wb.addWorksheet("Items");
   const itemHeaders = [
@@ -80,6 +93,14 @@ export async function generateSadExcel(draft: SadDraft): Promise<Buffer> {
     "47 VAT amount (est.)",
     "47 Excise amount (est.)",
     "47 Surtax amount (est.)",
+    "Welfare levy",
+    "Withholding",
+    "CIF (invoice price)",
+    "Tax total (invoice price)",
+    "CIF (likely customs price)",
+    "Tax total (likely customs price)",
+    "Price risk",
+    "Tax note",
     "40 Waybill",
   ];
   const headerRow = items.addRow(itemHeaders);
@@ -89,8 +110,10 @@ export async function generateSadExcel(draft: SadDraft): Promise<Buffer> {
     width: Math.min(28, Math.max(12, h.length + 2)),
   }));
 
+  const taxByGroup = new Map((taxes?.groups ?? []).map((row) => [row.groupCode, row]));
   for (const item of draft.items) {
     const byType = Object.fromEntries(item.taxes.map((t) => [t.type, t]));
+    const tax = taxByGroup.get(item.groupCode);
     items.addRow([
       item.itemNo,
       item.groupCode,
@@ -107,12 +130,74 @@ export async function generateSadExcel(draft: SadDraft): Promise<Buffer> {
       item.itemPrice,
       item.currencyCode,
       item.dutyRateDisplay,
-      byType["01 Duty"]?.amount ?? "",
-      byType["03 VAT"]?.amount ?? "",
-      byType["04 Excise"]?.amount ?? "",
-      byType["05 Surtax"]?.amount ?? "",
+      tax ? (tax.duty ?? "") : (byType["01 Duty"]?.amount ?? ""),
+      tax ? (tax.vat ?? "") : (byType["03 VAT"]?.amount ?? ""),
+      tax ? (tax.excise ?? "") : (byType["04 Excise"]?.amount ?? ""),
+      tax ? (tax.surtax ?? "") : (byType["05 Surtax"]?.amount ?? ""),
+      tax ? (tax.levy ?? "") : "",
+      tax ? (tax.withholding ?? "") : "",
+      tax ? (tax.invoiceCif ?? "") : "",
+      tax ? (tax.invoiceTotal ?? "") : "",
+      tax ? (tax.likelyCif ?? "") : "",
+      tax ? (tax.likelyTotal ?? "") : "",
+      tax?.priceRisk ?? "",
+      tax?.note ?? "",
       item.waybillRef,
     ]);
+  }
+
+  if (taxes && taxes.products.length > 0) {
+    const sheet = wb.addWorksheet("Taxes");
+    const headers = [
+      "Group",
+      "Product #",
+      "Description",
+      "CIF (invoice price)",
+      "Customs duty",
+      "Excise",
+      "VAT",
+      "Surtax",
+      "Social welfare levy",
+      "Withholding",
+      "Tax total (invoice price)",
+      "CIF (likely customs price)",
+      "Tax total (likely customs price)",
+      "Invoice unit price",
+      "Past assessed unit price",
+      "Unit",
+      "Declaration number",
+      "Price risk",
+      "Estimated extra tax",
+      "Note",
+    ];
+    styleHeader(sheet.addRow(headers));
+    for (const row of taxes.products) {
+      sheet.addRow([
+        row.groupCode,
+        row.sequence,
+        row.description,
+        row.invoiceCif ?? "",
+        row.duty ?? "",
+        row.excise ?? "",
+        row.vat ?? "",
+        row.surtax ?? "",
+        row.levy ?? "",
+        row.withholding ?? "",
+        row.invoiceTotal ?? "",
+        row.likelyCif ?? "",
+        row.likelyTotal ?? "",
+        row.invoiceUnitPrice ?? "",
+        row.assessedUnitPrice ?? "",
+        row.unit,
+        row.declarationNumber,
+        row.priceRisk,
+        row.extraTax ?? "",
+        row.note,
+      ]);
+    }
+    headers.forEach((h, index) => {
+      sheet.getColumn(index + 1).width = Math.min(36, Math.max(14, h.length + 2));
+    });
   }
 
   if (draft.unclassified.length > 0) {

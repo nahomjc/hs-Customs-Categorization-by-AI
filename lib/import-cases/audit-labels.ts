@@ -34,6 +34,8 @@ const ACTION_LABELS: Record<string, string> = {
   classification_changed: "Changed approved classification",
   grouping_created: "Created declaration groupings",
   export_generated: "Generated export report",
+  tax_inputs_saved: "Saved freight, insurance and exchange rate",
+  import_tax_policy_saved: "Saved import tax rates",
 };
 
 export type AuditStepGroupId =
@@ -77,7 +79,7 @@ export function getAuditStepGroup(action: string): AuditStepGroupId {
   ) {
     return "classification";
   }
-  if (action.startsWith("grouping_") || action.startsWith("export_")) {
+  if (action.startsWith("grouping_") || action.startsWith("export_") || action === "tax_inputs_saved") {
     return "grouping-export";
   }
   return "other";
