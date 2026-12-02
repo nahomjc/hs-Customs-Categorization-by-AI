@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChannelsSettingsPanel } from "@/components/dashboard/ChannelsSettingsPanel";
 import { ImportTaxesSettingsPanel } from "@/components/dashboard/ImportTaxesSettingsPanel";
+import { RequiredDocumentsSettingsPanel } from "@/components/dashboard/RequiredDocumentsSettingsPanel";
 import { SettingsPanel } from "@/components/dashboard/SettingsPanel";
 import {
   SettingsTabs,
@@ -80,6 +81,7 @@ export function SettingsPageContent({
 
         {tab === "channels" && isAdmin ? <ChannelsSettingsPanel /> : null}
         {tab === "import-taxes" && isAdmin ? <ImportTaxesSettingsPanel /> : null}
+        {tab === "required-documents" && isAdmin ? <RequiredDocumentsSettingsPanel /> : null}
       </div>
     </div>
   );

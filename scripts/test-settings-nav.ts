@@ -33,22 +33,26 @@ function test(name: string, fn: () => void) {
   }
 }
 
-test("settings tabs: VDD is gone, Channels and Import taxes stay admin-only", () => {
+test("settings tabs: VDD is gone, Channels, Import taxes and Required documents stay admin-only", () => {
   assert.deepEqual(visibleSettingsTabs(true).map((t) => t.id), [
     "general",
     "channels",
     "import-taxes",
+    "required-documents",
   ]);
   assert.deepEqual(visibleSettingsTabs(false).map((t) => t.id), ["general"]);
   assert.equal(resolveSettingsTab("channels", true), "channels");
   assert.equal(resolveSettingsTab("channels", false), "general");
   assert.equal(resolveSettingsTab("import-taxes", true), "import-taxes");
   assert.equal(resolveSettingsTab("import-taxes", false), "general");
+  assert.equal(resolveSettingsTab("required-documents", true), "required-documents");
+  assert.equal(resolveSettingsTab("required-documents", false), "general");
   assert.equal(resolveSettingsTab("vdd", true), "general", "old VDD tab no longer resolves in Settings");
   assert.equal(resolveSettingsTab(null, true), "general");
   assert.equal(resolveSettingsTab("nonsense", true), "general");
   assert.match(settingsTabDescription("channels", "admin"), /Telegram/);
   assert.match(settingsTabDescription("import-taxes", "admin"), /Customs/);
+  assert.match(settingsTabDescription("required-documents", "admin"), /chapter/);
   assert.match(settingsTabDescription("general", "client"), /notification/);
 });
 
@@ -60,6 +64,18 @@ test("settings tabs: arrow keys wrap, Home/End jump, other keys ignored", () => 
   assert.equal(nextTabIndex("End", 0, 3), 2);
   assert.equal(nextTabIndex("Enter", 0, 3), null);
   assert.equal(nextTabIndex("ArrowRight", 0, 0), null);
+});
+
+test("sidebar: Accuracy is admin-only under Insights", () => {
+  const hrefs = (o: Parameters<typeof getDashboardNavLinks>[0]) =>
+    getDashboardNavLinks(o).map((l) => l.href);
+  assert.ok(hrefs({ isAdmin: true }).includes("/dashboard/accuracy"));
+  assert.ok(!hrefs({ isAdmin: false, isAssessor: true }).includes("/dashboard/accuracy"));
+  assert.ok(!hrefs({ isClient: true }).includes("/dashboard/accuracy"));
+  const insights = getDashboardNavGroups({ isAdmin: true }).find((g) => g.id === "insights");
+  assert.ok(insights?.links.some((l) => l.href === "/dashboard/accuracy" && l.label === "Accuracy"));
+  assert.ok(isDashboardNavActive("/dashboard/accuracy", "/dashboard/accuracy", false));
+  assert.ok(!isDashboardNavActive("/dashboard/analytics", "/dashboard/accuracy", false));
 });
 
 test("sidebar: VDD import is admin-only and has its own active state", () => {
@@ -159,7 +175,7 @@ test("smoke: tab bar markup (roles, aria, brand-blue active, no shadows)", () =>
     createElement(SettingsTabs, { tabs: visibleSettingsTabs(true), activeId: "channels", onSelect: () => {} }),
   );
   assert.ok(html.includes('role="tablist"') && html.includes('aria-label="Settings sections"'));
-  assert.equal((html.match(/role="tab"/g) ?? []).length, 3);
+  assert.equal((html.match(/role="tab"/g) ?? []).length, 4);
   assert.equal((html.match(/aria-selected="true"/g) ?? []).length, 1);
   assert.ok(html.includes('aria-controls="settings-panel-channels"') && html.includes('id="settings-tab-general"'));
   assert.ok(html.includes('tabindex="0"') && html.includes('tabindex="-1"'), "roving tabindex");
@@ -167,6 +183,7 @@ test("smoke: tab bar markup (roles, aria, brand-blue active, no shadows)", () =>
   assert.ok(html.includes("overflow-x-auto"), "scrolls sideways on small screens");
   assert.ok(html.includes("Profile and preferences") && html.includes("Telegram and SMS alerts"));
   assert.ok(html.includes("Import taxes") && html.includes("Duty and tax rates"));
+  assert.ok(html.includes("Required documents") && html.includes("What each shipment needs"));
   assert.ok(!html.includes("VDD"));
   assert.ok(!/shadow-|NaN|undefined|null/.test(html));
 });

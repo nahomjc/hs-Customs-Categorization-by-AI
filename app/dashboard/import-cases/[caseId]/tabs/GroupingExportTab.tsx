@@ -57,6 +57,14 @@ import {
   PriceRiskBadge,
   TaxBreakdownDialog,
 } from "@/components/dashboard/import-case/DeclarationTaxSection";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { formatDutyRateFromSnapshot } from "@/lib/import-cases/duty-rate-display";
 import type { GroupTaxView, TaxEstimateView } from "@/lib/import-taxes/types";
 import type { GroupingSnapshot } from "@/lib/import-cases/grouping-progress";
@@ -133,6 +141,8 @@ export function GroupingExportTab({
   const [progressOpen, setProgressOpen] = useState(false);
   const [rerunConfirmOpen, setRerunConfirmOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [pendingExport, setPendingExport] = useState<ExportFormat | null>(null);
+  const [missingDocs, setMissingDocs] = useState<string[]>([]);
   const [downloadMenu, setDownloadMenu] = useState<"header" | "footer" | null>(
     null,
   );
@@ -293,6 +303,33 @@ export function GroupingExportTab({
 
   async function handleExport(format: ExportFormat) {
     setDownloadMenu(null);
+    try {
+      const check = await fetch(`/api/import-cases/${caseId}/required-documents`);
+      if (check.ok) {
+        const data = (await check.json()) as {
+          storageAvailable?: boolean;
+          items?: Array<{ status: string; documentName: string }>;
+        };
+        const missing =
+          data.storageAvailable === false
+            ? []
+            : (data.items ?? [])
+                .filter((item) => item.status === "missing")
+                .map((item) => item.documentName);
+        if (missing.length > 0) {
+          setMissingDocs(missing);
+          setPendingExport(format);
+          return;
+        }
+      }
+    } catch {
+      // A missing checklist must not stop the file from downloading.
+    }
+    await runExport(format);
+  }
+
+  async function runExport(format: ExportFormat) {
+    setPendingExport(null);
     setExporting(true);
     try {
       const res = await fetch(
@@ -675,6 +712,45 @@ export function GroupingExportTab({
         estimate={estimate}
         group={estimate?.groups.find((row) => row.groupId === taxGroupId) ?? null}
       />
+      <Dialog
+        open={pendingExport != null}
+        onOpenChange={(open) => {
+          if (!open && !exporting) setPendingExport(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Some required documents are still missing</DialogTitle>
+            <DialogDescription>
+              You can still download. These documents are marked missing:
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="list-disc space-y-1 pl-5 text-sm text-slate-700">
+            {missingDocs.map((name) => (
+              <li key={name}>{name}</li>
+            ))}
+          </ul>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <DashButton
+              type="button"
+              variant="secondary"
+              disabled={exporting}
+              onClick={() => setPendingExport(null)}
+            >
+              Go back
+            </DashButton>
+            <DashButton
+              type="button"
+              disabled={exporting || pendingExport == null}
+              onClick={() => {
+                if (pendingExport) void runExport(pendingExport);
+              }}
+            >
+              {exporting ? "Exporting…" : "Export anyway"}
+            </DashButton>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashCard>
   );
 }

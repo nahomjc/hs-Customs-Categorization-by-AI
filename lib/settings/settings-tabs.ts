@@ -1,4 +1,4 @@
-export type SettingsTabId = "general" | "channels" | "import-taxes";
+export type SettingsTabId = "general" | "channels" | "import-taxes" | "required-documents";
 
 export type SettingsTabDef = {
   id: SettingsTabId;
@@ -27,6 +27,12 @@ export const SETTINGS_TABS: readonly SettingsTabDef[] = [
     hint: "Duty and tax rates",
     adminOnly: true,
   },
+  {
+    id: "required-documents",
+    label: "Required documents",
+    hint: "What each shipment needs",
+    adminOnly: true,
+  },
 ];
 
 const TAB_DESCRIPTIONS: Record<SettingsTabId, string> = {
@@ -35,6 +41,8 @@ const TAB_DESCRIPTIONS: Record<SettingsTabId, string> = {
     "Telegram bot and SMS providers for shipment and assignment alerts.",
   "import-taxes":
     "Duty, VAT, surtax, levy and withholding used on declaration exports. Confirm the rates with Customs.",
+  "required-documents":
+    "Documents every shipment needs, and extras for a chapter, heading, or exact code.",
 };
 
 /** Tabs a role may see, in display order. */

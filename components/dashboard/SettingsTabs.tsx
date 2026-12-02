@@ -57,6 +57,15 @@ const TAB_ICONS: Record<SettingsTabId, ReactNode> = {
       <circle cx="16.5" cy="16.5" r="2.25" />
     </TabIcon>
   ),
+  "required-documents": (
+    <TabIcon>
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M9 12h6m-6 4h6M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"
+      />
+    </TabIcon>
+  ),
 };
 
 type SettingsTabsProps = {

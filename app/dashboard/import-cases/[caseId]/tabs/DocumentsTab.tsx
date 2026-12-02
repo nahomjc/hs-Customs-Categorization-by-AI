@@ -19,6 +19,7 @@ import {
   dashSelectClass,
 } from "@/components/dashboard/ui";
 import { MapColumnsDialog } from "@/components/dashboard/import-case/MapColumnsDialog";
+import { ShipmentDocumentsSection } from "@/components/dashboard/import-case/ShipmentDocumentsSection";
 import {
   Dialog,
   DialogContent,
@@ -371,6 +372,8 @@ export function DocumentsTab({
           </section>
         ) : null}
       </DashCard>
+
+      <ShipmentDocumentsSection caseId={caseId} />
 
       <Dialog
         open={uploadOpen}

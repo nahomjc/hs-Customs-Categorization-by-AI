@@ -37,3 +37,6 @@ export * from "./hsDecisionMemory";
 export * from "./importTaxPolicies";
 export * from "./importTaxExceptions";
 export * from "./importCaseTaxInputs";
+export * from "./classificationAccuracyMarks";
+export * from "./requiredDocumentRules";
+export * from "./importCaseRequiredDocuments";

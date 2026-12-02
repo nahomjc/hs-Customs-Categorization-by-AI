@@ -15,6 +15,7 @@ import { findInCacheSync, getHsReferenceCacheRows } from "@/lib/hsReferenceCache
 import { loadSupplierHsByProduct } from "./product-context-load";
 import { lookupTariffForHsCode, parseDutyRate, dutyRateOtherCharges } from "./tariff-lookup";
 import { writeAuditLog } from "./queries";
+import { recordApprovalMark } from "@/lib/accuracy/record";
 import { recordHsDecision } from "@/lib/hs-decision-memory/record";
 
 export type ApproveClassificationInput = {
@@ -228,6 +229,17 @@ export async function approveProductClassification(
     newData: { hsCode, source },
     reason: input.reviewerReason ?? null,
   });
+  try {
+    await recordApprovalMark({
+      productId,
+      approvedHsCode: hsCode,
+    });
+  } catch (error) {
+    console.warn(
+      "[accuracy] could not update the approval record:",
+      error instanceof Error ? error.message : error,
+    );
+  }
   try {
     await recordHsDecision({
       tenantId,

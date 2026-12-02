@@ -187,11 +187,15 @@ async function main() {
   assert.equal(pdf.subarray(0, 5).toString("utf8"), "%PDF-");
   assert.ok(xlsx.length > 100, "Excel buffer non-empty");
   const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(xlsx);
+  await wb.xlsx.load(xlsx as unknown as Parameters<typeof wb.xlsx.load>[0]);
   const items = wb.getWorksheet("Items");
-  const headerValues = (items?.getRow(1).values ?? []).map((cell) =>
-    typeof cell === "string" ? cell : "",
-  );
+  const rawValues = items?.getRow(1).values;
+  const headerValues: string[] = [];
+  if (Array.isArray(rawValues)) {
+    for (const cell of rawValues) {
+      if (typeof cell === "string") headerValues.push(cell);
+    }
+  }
   assert.ok(headerValues.includes("Welfare levy"));
   assert.ok(headerValues.includes("Withholding"));
   assert.ok(headerValues.includes("Tax total (invoice price)"));
