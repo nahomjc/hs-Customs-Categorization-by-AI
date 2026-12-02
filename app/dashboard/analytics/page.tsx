@@ -1,8 +1,7 @@
-import { redirect } from "next/navigation";
+import { AccessDenied } from "@/components/dashboard/AccessDenied";
 import { AnalyticsView } from "@/components/dashboard/AnalyticsView";
 import { clampPreferencesForRole } from "@/lib/auth/settings-meta";
-import { getSessionUserProfile } from "@/lib/auth/require-admin";
-import { isClientRole, isStaffRole } from "@/lib/auth/roles";
+import { enforcePage } from "@/lib/auth/guard";
 import { fetchClientsAnalytics } from "@/lib/clients-analytics";
 import { parseAnalyticsRange } from "@/lib/dashboard-analytics-utils";
 import { dayKeys, shiftKey } from "@/lib/dashboard-bento-utils";
@@ -22,13 +21,11 @@ export default async function AnalyticsPage({
   searchParams: Promise<{ from?: string; to?: string }>;
 }) {
   const params = await searchParams;
-  const session = await getSessionUserProfile();
-  if (isClientRole(session?.profile?.role)) {
-    redirect("/dashboard/my-shipments");
-  }
-  if (!isStaffRole(session?.profile?.role)) {
-    redirect("/dashboard");
-  }
+  const gate = await enforcePage("analytics.view", {
+    clientTo: "/dashboard/my-shipments",
+  });
+  if (!gate.ok) return <AccessDenied />;
+  const session = gate.access.session;
   const defaultPreset =
     session?.authUser?.id != null
       ? clampPreferencesForRole(

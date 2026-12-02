@@ -1,3 +1,4 @@
+import { permissionDeniedResponse } from "@/lib/auth/guard";
 import { db } from "@/db";
 import { documents, documentItems, itemClassifications } from "@/db/schema";
 import { eq, sql } from "drizzle-orm";
@@ -6,6 +7,8 @@ export async function GET(
   _req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const denied = await permissionDeniedResponse(["history.view", "import_cases.view"]);
+  if (denied) return denied;
   const { id } = await params;
   const [doc] = await db
     .select({ status: documents.status })

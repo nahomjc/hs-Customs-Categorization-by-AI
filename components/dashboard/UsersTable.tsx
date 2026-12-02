@@ -18,6 +18,10 @@ import {
 } from "@/components/dashboard/ui";
 import { UserRoleSelect } from "@/components/dashboard/UserRoleSelect";
 import { UsersPageSizeSelect } from "@/components/dashboard/UsersPageSizeSelect";
+import {
+  selectedAssignableRole,
+  type AssignableRoleOption,
+} from "@/lib/auth/assignable-roles";
 import { USER_ROLE_LABELS, USER_ROLES } from "@/lib/auth/roles";
 import type { ListDashboardUsersResult } from "@/lib/dashboard/users";
 import type { UserListSortField } from "@/lib/dashboard/users-list-constants";
@@ -63,9 +67,17 @@ function StatusPill({ status }: { status: string }) {
 }
 
 type UsersTableProps = {
-  result: ListDashboardUsersResult;
+  result: ListDashboardUsersResult & {
+    items: Array<
+      ListDashboardUsersResult["items"][number] & {
+        accessRoleId?: string | null;
+        accessRoleName?: string | null;
+      }
+    >;
+  };
   filters: UsersFilters;
   canManageRoles?: boolean;
+  roleOptions: AssignableRoleOption[];
 };
 
 function SortHeader({
@@ -110,6 +122,7 @@ export function UsersTable({
   result,
   filters,
   canManageRoles = false,
+  roleOptions,
 }: UsersTableProps) {
   const { items, total, page, pageSize, totalPages } = result;
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
@@ -298,7 +311,14 @@ export function UsersTable({
                   <DashTd>
                     <UserRoleSelect
                       userId={u.id}
-                      value={u.role}
+                      value={selectedAssignableRole(
+                        { role: u.role, accessRoleId: u.accessRoleId },
+                        roleOptions,
+                      )}
+                      options={roleOptions.map((option) => ({
+                        value: option.id,
+                        label: option.label,
+                      }))}
                       canEdit={canManageRoles}
                     />
                   </DashTd>

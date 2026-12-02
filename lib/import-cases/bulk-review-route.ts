@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { permissionDeniedResponse } from "@/lib/auth/guard";
 import { getAuthUser } from "@/lib/auth/session";
 import {
   notFoundResponse,
@@ -29,11 +30,6 @@ export function createBulkReviewRoute(handler: BulkReviewHandler) {
     const user = await getAuthUser();
     if (!user?.id) return unauthorizedResponse();
 
-    const { caseId } = await params;
-    const tenantId = getTenantId();
-    const importCase = await getImportCaseById(caseId, tenantId);
-    if (!importCase) return notFoundResponse("Import case not found");
-
     let body: unknown;
     try {
       body = await request.json();
@@ -43,6 +39,18 @@ export function createBulkReviewRoute(handler: BulkReviewHandler) {
 
     const parsed = bulkReviewSchema.safeParse(body);
     if (!parsed.success) return validationErrorResponse(parsed.error);
+
+    const denied = await permissionDeniedResponse(
+      parsed.data.action === "approve"
+        ? "classification.bulk_approve"
+        : ["classification.edit", "classification.approve"],
+    );
+    if (denied) return denied;
+
+    const { caseId } = await params;
+    const tenantId = getTenantId();
+    const importCase = await getImportCaseById(caseId, tenantId);
+    if (!importCase) return notFoundResponse("Import case not found");
 
     try {
       const result = await handler(

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth/session";
+import { permissionDeniedResponse } from "@/lib/auth/guard";
 import {
   notFoundResponse,
   unauthorizedResponse,
@@ -31,6 +32,9 @@ function parseFormat(raw: string | null): ExportFormat | null {
 export async function GET(request: NextRequest, { params }: RouteParams) {
   const user = await getAuthUser();
   if (!user?.id) return unauthorizedResponse();
+
+  const denied = await permissionDeniedResponse("import_cases.export");
+  if (denied) return denied;
 
   const { caseId } = await params;
   const format = parseFormat(request.nextUrl.searchParams.get("format"));

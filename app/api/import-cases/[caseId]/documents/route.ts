@@ -5,10 +5,10 @@ import { db } from "@/db";
 import { importCaseDocuments } from "@/db/schema";
 import { ensureUserProfile } from "@/lib/auth/ensure-profile";
 import { getAuthUser } from "@/lib/auth/session";
+import { permissionDeniedResponse } from "@/lib/auth/guard";
 import {
   notFoundResponse,
   unauthorizedResponse,
-  validationErrorResponse,
 } from "@/lib/import-cases/api-helpers";
 import { isDocumentType } from "@/lib/import-cases/constants";
 import {
@@ -28,6 +28,9 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
   const user = await getAuthUser();
   if (!user?.id) return unauthorizedResponse();
 
+  const denied = await permissionDeniedResponse("import_cases.view");
+  if (denied) return denied;
+
   const { caseId } = await params;
   const tenantId = getTenantId();
   const importCase = await getImportCaseById(caseId, tenantId);
@@ -40,6 +43,9 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
 export async function POST(request: NextRequest, { params }: RouteParams) {
   const user = await getAuthUser();
   if (!user?.id || !user.email) return unauthorizedResponse();
+
+  const denied = await permissionDeniedResponse("import_cases.edit");
+  if (denied) return denied;
 
   await ensureUserProfile({
     id: user.id,

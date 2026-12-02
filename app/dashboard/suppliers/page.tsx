@@ -1,16 +1,14 @@
-import { redirect } from "next/navigation";
+import { AccessDenied } from "@/components/dashboard/AccessDenied";
 import { SuppliersTable } from "@/components/dashboard/SuppliersTable";
-import { requireAdmin } from "@/lib/auth/require-admin";
+import { enforcePage } from "@/lib/auth/guard";
 import { getTenantId } from "@/lib/import-cases/queries";
 import { listSuppliers } from "@/lib/suppliers/queries";
 
 export const dynamic = "force-dynamic";
 
 export default async function SuppliersPage() {
-  const admin = await requireAdmin();
-  if (!admin.ok) {
-    redirect("/dashboard");
-  }
+  const gate = await enforcePage("suppliers.view");
+  if (!gate.ok) return <AccessDenied />;
 
   let items: Awaited<ReturnType<typeof listSuppliers>>["items"] = [];
   let total = 0;

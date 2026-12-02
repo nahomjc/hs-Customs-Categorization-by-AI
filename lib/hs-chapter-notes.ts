@@ -127,12 +127,12 @@ export class ChapterNotesNotFoundError extends Error {
   }
 }
 
-/** Admin only. Callers must pass the signed-in user's id and role. */
+/** Callers must already have checked hs_reference.edit, or pass an admin role. */
 export async function updateChapterNotes(
-  actor: { id: string; role: string },
+  actor: { id: string; role: string; permitted?: boolean },
   input: UpdateChapterNotesInput,
 ): Promise<ChapterNotesDetail> {
-  if (actor.role !== "admin") throw new ChapterNotesForbiddenError();
+  if (actor.role !== "admin" && !actor.permitted) throw new ChapterNotesForbiddenError();
 
   const [existing] = await db
     .select()

@@ -52,7 +52,7 @@ type TaxSettingsResponse = {
   error?: string;
 };
 
-export function ImportTaxesSettingsPanel() {
+export function ImportTaxesSettingsPanel({ readOnly = false }: { readOnly?: boolean }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [data, setData] = useState<TaxSettingsResponse | null>(null);
@@ -114,6 +114,7 @@ export function ImportTaxesSettingsPanel() {
   }, []);
 
   async function save() {
+    if (readOnly) return;
     const vat = Number(vatPercent);
     const surtax = Number(surtaxPercent);
     const dutyThreshold = Number(threshold);
@@ -381,7 +382,7 @@ export function ImportTaxesSettingsPanel() {
         )}
       </DashCard>
 
-      <DashButton onClick={() => void save()} disabled={saving || !data.storageAvailable}>
+      <DashButton onClick={() => void save()} disabled={readOnly || saving || !data.storageAvailable}>
         {saving ? "Saving…" : "Save rates"}
       </DashButton>
     </div>

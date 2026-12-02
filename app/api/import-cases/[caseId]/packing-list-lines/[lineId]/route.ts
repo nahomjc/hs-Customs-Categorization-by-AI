@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { packingListLines } from "@/db/schema";
 import { getAuthUser } from "@/lib/auth/session";
+import { permissionDeniedResponse } from "@/lib/auth/guard";
 import {
   notFoundResponse,
   unauthorizedResponse,
@@ -24,6 +25,9 @@ type RouteParams = {
 export async function PATCH(request: NextRequest, { params }: RouteParams) {
   const user = await getAuthUser();
   if (!user?.id) return unauthorizedResponse();
+
+  const denied = await permissionDeniedResponse("import_cases.edit");
+  if (denied) return denied;
 
   const { caseId, lineId } = await params;
   const tenantId = getTenantId();

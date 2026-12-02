@@ -6,6 +6,7 @@ import { completeChat, type ChatMessage } from "@/lib/ai/openrouter-chat";
 import { DEFAULT_TENANT_ID } from "@/lib/auth/constants";
 import { documentsUploadedByUser } from "@/lib/dashboard/document-ownership";
 import { getAuthUser } from "@/lib/auth/session";
+import { permissionDeniedResponse } from "@/lib/auth/guard";
 import { classifyProductDescription } from "@/lib/import-cases/classify-product-description";
 import {
   formatAskWhichProduct,
@@ -48,6 +49,9 @@ export async function POST(request: Request) {
   const user = await getAuthUser();
 
   if (!user?.id) {
+
+  const denied = await permissionDeniedResponse("dashboard.view");
+  if (denied) return denied;
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

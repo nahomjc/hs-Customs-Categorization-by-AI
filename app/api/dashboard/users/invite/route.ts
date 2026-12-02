@@ -1,14 +1,17 @@
 import { NextResponse } from "next/server";
 import { inviteDashboardUser } from "@/lib/dashboard/invite-user";
-import { requireAdmin } from "@/lib/auth/require-admin";
+import { isAccessRoleId } from "@/lib/auth/assignable-roles";
+import { requirePermission } from "@/lib/auth/guard";
 import { isUserRole, type UserRole } from "@/lib/auth/roles";
+import { syncAuthUserRole } from "@/lib/auth/sync-auth-role";
 import { normalizeEthiopiaPhone } from "@/lib/notifications/phone";
 
 export async function POST(request: Request) {
-  const admin = await requireAdmin();
+  const admin = await requirePermission("users.manage");
   if (!admin.ok) {
     return NextResponse.json({ error: admin.error }, { status: admin.status });
   }
+  await syncAuthUserRole(admin.session.authUser.id, "admin");
 
   let body: {
     email?: string;
@@ -16,6 +19,7 @@ export async function POST(request: Request) {
     fullName?: string;
     phone?: string;
     role?: string;
+    accessRoleId?: string;
     emailVerified?: boolean;
     phoneVerified?: boolean;
   };
@@ -30,6 +34,10 @@ export async function POST(request: Request) {
   const password = String(body.password ?? "");
   const fullName = String(body.fullName ?? "").trim();
   const phoneRaw = String(body.phone ?? "").trim();
+  const accessRoleId =
+    body.accessRoleId && isAccessRoleId(body.accessRoleId)
+      ? body.accessRoleId
+      : null;
   const role: UserRole =
     body.role && isUserRole(body.role) ? body.role : "user";
   const emailVerified = Boolean(body.emailVerified);
@@ -60,6 +68,7 @@ export async function POST(request: Request) {
         fullName,
         phone,
         role,
+        accessRoleId,
         emailVerified,
         phoneVerified,
       });

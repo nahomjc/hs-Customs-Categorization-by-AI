@@ -1,21 +1,18 @@
-import { redirect } from "next/navigation";
+import { AccessDenied } from "@/components/dashboard/AccessDenied";
 import { PageHeader } from "@/components/dashboard/ui";
 import { clampPreferencesForRole } from "@/lib/auth/settings-meta";
-import { getSessionUserProfile } from "@/lib/auth/require-admin";
-import { isClientRole, isStaffRole } from "@/lib/auth/roles";
+import { enforcePage } from "@/lib/auth/guard";
 import { getUserPreferences } from "@/lib/settings/user-settings";
 import { UploadForm } from "./UploadForm";
 
 export const dynamic = "force-dynamic";
 
 export default async function UploadPage() {
-  const session = await getSessionUserProfile();
-  if (isClientRole(session?.profile?.role)) {
-    redirect("/dashboard/my-shipments");
-  }
-  if (!isStaffRole(session?.profile?.role)) {
-    redirect("/dashboard");
-  }
+  const gate = await enforcePage("upload.edit", {
+    clientTo: "/dashboard/my-shipments",
+  });
+  if (!gate.ok) return <AccessDenied />;
+  const session = gate.access.session;
   const userId = session?.authUser?.id;
   const prefs = userId
     ? clampPreferencesForRole(

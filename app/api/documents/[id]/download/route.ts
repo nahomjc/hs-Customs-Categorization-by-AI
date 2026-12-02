@@ -1,5 +1,6 @@
 import { db } from "@/db";
 import { documentItems, groupedItems, itemClassifications } from "@/db/schema";
+import { permissionDeniedResponse } from "@/lib/auth/guard";
 import { getAuthUser } from "@/lib/auth/session";
 import {
   buildLineItemExportRows,
@@ -13,6 +14,8 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const denied = await permissionDeniedResponse(["history.view", "import_cases.export"]);
+  if (denied) return denied;
   const { id } = await params;
   const { searchParams } = new URL(req.url);
   const formatParam = searchParams.get("format");

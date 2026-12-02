@@ -50,6 +50,14 @@ export function visibleSettingsTabs(isAdmin: boolean): SettingsTabDef[] {
   return SETTINGS_TABS.filter((t) => !t.adminOnly || isAdmin);
 }
 
+/** Tabs explicitly allowed for a custom role, in display order. */
+export function settingsTabsFromIds(
+  ids: readonly SettingsTabId[],
+): SettingsTabDef[] {
+  const allowed = new Set(ids);
+  return SETTINGS_TABS.filter((tab) => allowed.has(tab.id));
+}
+
 /** Unknown or not-allowed values fall back to General. */
 export function resolveSettingsTab(
   raw: string | null | undefined,

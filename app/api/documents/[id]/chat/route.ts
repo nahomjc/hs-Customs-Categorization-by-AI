@@ -1,3 +1,4 @@
+import { permissionDeniedResponse } from "@/lib/auth/guard";
 import { db } from "@/db";
 import { documentItems, itemClassifications, groupedItems } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -9,6 +10,8 @@ export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const denied = await permissionDeniedResponse(["classification.edit", "history.view"]);
+  if (denied) return denied;
   const { id: documentId } = await params;
   let body: { message?: string };
   try {
@@ -98,7 +101,7 @@ If the user asks about "need more description" or NEED_INFO, those are items tha
   });
 
   if (!res.ok) {
-    const err = await res.text();
+    await res.text();
     return Response.json(
       { error: "AI service error: " + res.status },
       { status: 502 },

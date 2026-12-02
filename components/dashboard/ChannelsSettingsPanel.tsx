@@ -29,7 +29,7 @@ type ChannelPublic = {
   webhookError?: string | null;
 };
 
-export function ChannelsSettingsPanel() {
+export function ChannelsSettingsPanel({ readOnly = false }: { readOnly?: boolean }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [data, setData] = useState<ChannelPublic | null>(null);
@@ -66,6 +66,7 @@ export function ChannelsSettingsPanel() {
   }, []);
 
   async function save(setWebhook = false) {
+    if (readOnly) return;
     setSaving(true);
     try {
       const res = await fetch("/api/dashboard/channels", {
@@ -104,6 +105,7 @@ export function ChannelsSettingsPanel() {
   }
 
   async function testChannel(channel: "telegram" | "sms") {
+    if (readOnly) return;
     const target = channel === "telegram" ? testTelegramChatId : testSmsPhone;
     const res = await fetch("/api/dashboard/channels", {
       method: "POST",
@@ -123,6 +125,10 @@ export function ChannelsSettingsPanel() {
   }
 
   return (
+    <>
+    {readOnly ? (
+      <p className="mb-4 text-sm text-slate-500">You can view this section. Saving is turned off for your role.</p>
+    ) : null}
     <div className="space-y-6">
       <p className="text-sm text-slate-500">
         Configure Telegram and SMS (SMSHub or SMS Ethiopia) for shipment and
@@ -166,12 +172,12 @@ export function ChannelsSettingsPanel() {
             <code>/statuses</code>
           </p>
           <div className="flex flex-wrap gap-2">
-            <DashButton disabled={saving} onClick={() => void save(false)}>
+            <DashButton disabled={saving || readOnly} onClick={() => void save(false)}>
               {saving ? "Saving…" : "Save"}
             </DashButton>
             <DashButton
               variant="secondary"
-              disabled={saving}
+              disabled={saving || readOnly}
               onClick={() => void save(true)}
             >
               Save & register webhook
@@ -271,7 +277,7 @@ export function ChannelsSettingsPanel() {
             SMS command:{" "}
             <code>STATUS IMP-2026-00001 customs_clearance Note…</code>
           </p>
-          <DashButton disabled={saving} onClick={() => void save(false)}>
+          <DashButton disabled={saving || readOnly} onClick={() => void save(false)}>
             {saving ? "Saving…" : "Save SMS settings"}
           </DashButton>
           <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
@@ -291,5 +297,6 @@ export function ChannelsSettingsPanel() {
         </div>
       </DashCard>
     </div>
+    </>
   );
 }

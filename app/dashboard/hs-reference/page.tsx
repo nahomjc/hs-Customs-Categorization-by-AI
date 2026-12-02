@@ -1,14 +1,12 @@
-import { redirect } from "next/navigation";
+import { AccessDenied } from "@/components/dashboard/AccessDenied";
 import { HsReferencePanel } from "@/components/dashboard/HsReferencePanel";
-import { requireAdmin } from "@/lib/auth/require-admin";
+import { enforcePage } from "@/lib/auth/guard";
 
 export const dynamic = "force-dynamic";
 
 export default async function HsReferencePage() {
-  const admin = await requireAdmin();
-  if (!admin.ok) {
-    redirect("/dashboard");
-  }
+  const gate = await enforcePage("hs_reference.view");
+  if (!gate.ok) return <AccessDenied />;
 
   return <HsReferencePanel />;
 }

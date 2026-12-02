@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth/require-admin";
+import { requirePermission } from "@/lib/auth/guard";
 import { getBookSkeleton, getChapterBookData } from "@/lib/hsBook";
 import { normalizeChapter } from "@/lib/hs-chapter-notes-schema";
 
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
  * GET /book?chapter=04 -> that chapter's tariff lines grouped by heading.
  */
 export async function GET(req: Request) {
-  const admin = await requireAdmin();
+  const admin = await requirePermission("hs_reference.view");
   if (!admin.ok) {
     return NextResponse.json({ error: admin.error }, { status: admin.status });
   }

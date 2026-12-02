@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth/require-admin";
+import { requirePermission } from "@/lib/auth/guard";
 import { isDemoRequestStatus } from "@/lib/demo-requests/constants";
 import { updateDemoRequestStatus } from "@/lib/demo-requests/queries";
 
 type RouteParams = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: NextRequest, { params }: RouteParams) {
-  const admin = await requireAdmin();
+  const admin = await requirePermission("demo_requests.edit");
   if (!admin.ok) {
     return NextResponse.json({ error: admin.error }, { status: admin.status });
   }

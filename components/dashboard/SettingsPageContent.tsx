@@ -13,6 +13,7 @@ import {
 import type { UserPreferences } from "@/lib/auth/settings-meta";
 import {
   resolveSettingsTab,
+  settingsTabsFromIds,
   visibleSettingsTabs,
   type SettingsTabId,
 } from "@/lib/settings/settings-tabs";
@@ -24,6 +25,11 @@ type SettingsPageContentProps = {
   preferences: UserPreferences;
   canManageScope: boolean;
   isAdmin: boolean;
+  /** When set, these tabs replace the admin/non-admin split. */
+  allowedTabs?: SettingsTabId[];
+  canEditChannels?: boolean;
+  canEditImportTaxes?: boolean;
+  canEditRequiredDocuments?: boolean;
 };
 
 export function SettingsPageContent({
@@ -33,11 +39,22 @@ export function SettingsPageContent({
   preferences,
   canManageScope,
   isAdmin,
+  allowedTabs,
+  canEditChannels = isAdmin,
+  canEditImportTaxes = isAdmin,
+  canEditRequiredDocuments = isAdmin,
 }: SettingsPageContentProps) {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const tab = resolveSettingsTab(searchParams.get("tab"), isAdmin);
-  const visibleTabs = visibleSettingsTabs(isAdmin);
+  const visibleTabs = allowedTabs
+    ? settingsTabsFromIds(allowedTabs)
+    : visibleSettingsTabs(isAdmin);
+  const requested = searchParams.get("tab");
+  const tab = allowedTabs
+    ? visibleTabs.some((item) => item.id === requested)
+      ? (requested as SettingsTabId)
+      : "general"
+    : resolveSettingsTab(requested, isAdmin);
 
   function selectTab(id: SettingsTabId) {
     const params = new URLSearchParams(searchParams.toString());
@@ -79,9 +96,16 @@ export function SettingsPageContent({
           />
         ) : null}
 
-        {tab === "channels" && isAdmin ? <ChannelsSettingsPanel /> : null}
-        {tab === "import-taxes" && isAdmin ? <ImportTaxesSettingsPanel /> : null}
-        {tab === "required-documents" && isAdmin ? <RequiredDocumentsSettingsPanel /> : null}
+        {tab === "channels" && visibleTabs.some((item) => item.id === "channels") ? (
+          <ChannelsSettingsPanel readOnly={!canEditChannels} />
+        ) : null}
+        {tab === "import-taxes" && visibleTabs.some((item) => item.id === "import-taxes") ? (
+          <ImportTaxesSettingsPanel readOnly={!canEditImportTaxes} />
+        ) : null}
+        {tab === "required-documents" &&
+        visibleTabs.some((item) => item.id === "required-documents") ? (
+          <RequiredDocumentsSettingsPanel readOnly={!canEditRequiredDocuments} />
+        ) : null}
       </div>
     </div>
   );

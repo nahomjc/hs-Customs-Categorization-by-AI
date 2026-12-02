@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation";
 import { NotificationsInbox } from "@/components/dashboard/client/NotificationsInbox";
 import { PageHeader } from "@/components/dashboard/ui";
-import { getSessionUserProfile } from "@/lib/auth/require-admin";
-import { canAccessPersonalShipments } from "@/lib/auth/roles";
+import { loadAccessContext } from "@/lib/auth/access-context";
 import { getAuthUser } from "@/lib/auth/session";
 import { listInboxNotifications } from "@/lib/notifications/client-inbox";
 
@@ -16,8 +15,8 @@ export default async function NotificationsPage({ searchParams }: PageProps) {
   const user = await getAuthUser();
   if (!user?.id) redirect("/login?redirect=/dashboard/notifications");
 
-  const session = await getSessionUserProfile();
-  if (!canAccessPersonalShipments(session?.profile?.role)) {
+  const access = await loadAccessContext();
+  if (!access.isClientPortal && !access.can("notifications.view")) {
     redirect("/dashboard");
   }
 

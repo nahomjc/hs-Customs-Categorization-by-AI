@@ -1,4 +1,5 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
+import { AccessDenied } from "@/components/dashboard/AccessDenied";
 import { Suspense } from "react";
 import { eq } from "drizzle-orm";
 import {
@@ -7,8 +8,7 @@ import {
 } from "@/components/dashboard/import-case/ImportCaseBentoHeader";
 import { db } from "@/db";
 import { users } from "@/db/schema";
-import { getSessionUserProfile } from "@/lib/auth/require-admin";
-import { isClientRole, isStaffRole } from "@/lib/auth/roles";
+import { enforcePage } from "@/lib/auth/guard";
 import { getCaseAuditLogs } from "@/lib/import-cases/audit-queries";
 import { getCaseClassifications } from "@/lib/import-cases/classification-queries";
 import {
@@ -44,15 +44,10 @@ type PageProps = {
 export default async function ImportCaseDetailPage({ params }: PageProps) {
   const { caseId } = await params;
   const tenantId = getTenantId();
-  const session = await getSessionUserProfile();
-  const role = session?.profile?.role ?? "user";
-
-  if (isClientRole(role)) {
-    redirect(`/dashboard/my-shipments/${caseId}`);
-  }
-  if (!isStaffRole(role)) {
-    notFound();
-  }
+  const gate = await enforcePage("import_cases.view", {
+    clientTo: `/dashboard/my-shipments/${caseId}`,
+  });
+  if (!gate.ok) return <AccessDenied />;
 
   let importCase: Awaited<ReturnType<typeof getImportCaseById>> | undefined;
   let documents: Awaited<ReturnType<typeof getCaseDocuments>> = [];

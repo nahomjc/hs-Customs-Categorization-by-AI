@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth/require-admin";
+import { requirePermission } from "@/lib/auth/guard";
 import { getTenantId, writeAuditLog } from "@/lib/import-cases/queries";
 import {
   loadRequiredDocumentSettings,
@@ -14,7 +14,7 @@ import {
 import type { DocumentRuleInput } from "@/lib/required-documents/defaults";
 
 export async function GET() {
-  const admin = await requireAdmin();
+  const admin = await requirePermission("settings.required_documents.view");
   if (!admin.ok) {
     return NextResponse.json({ error: admin.error }, { status: admin.status });
   }
@@ -23,7 +23,7 @@ export async function GET() {
 }
 
 export async function PUT(request: NextRequest) {
-  const admin = await requireAdmin();
+  const admin = await requirePermission("settings.required_documents.edit");
   if (!admin.ok) {
     return NextResponse.json({ error: admin.error }, { status: admin.status });
   }

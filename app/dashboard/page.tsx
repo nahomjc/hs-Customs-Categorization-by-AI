@@ -1,9 +1,8 @@
 import { redirect } from "next/navigation";
+import { AccessDenied } from "@/components/dashboard/AccessDenied";
 import { ClientDashboardHome } from "@/components/dashboard/client/ClientDashboardHome";
 import { DashboardOverview } from "@/components/dashboard/DashboardOverview";
-import { getSessionUserProfile } from "@/lib/auth/require-admin";
-import { isClientRole } from "@/lib/auth/roles";
-import { getAuthUser } from "@/lib/auth/session";
+import { loadAccessContext } from "@/lib/auth/access-context";
 import {
   listClientNotifications,
   listClientShipments,
@@ -15,10 +14,11 @@ import { getTenantId } from "@/lib/import-cases/queries";
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
-  const session = await getSessionUserProfile();
+  const access = await loadAccessContext();
+  const session = access.session;
 
-  if (isClientRole(session?.profile?.role)) {
-    const user = await getAuthUser();
+  if (access.isClientPortal) {
+    const user = session?.authUser;
     if (!user?.id) redirect("/login?redirect=/dashboard");
 
     const tenantId = getTenantId();
@@ -43,6 +43,8 @@ export default async function DashboardPage() {
       />
     );
   }
+
+  if (!access.can("dashboard.view")) return <AccessDenied />;
 
   return <DashboardOverview />;
 }

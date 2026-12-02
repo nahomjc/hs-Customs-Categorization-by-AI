@@ -1,3 +1,4 @@
+import { permissionDeniedResponse } from "@/lib/auth/guard";
 import { db } from "@/db";
 import { groupedItems } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
@@ -6,6 +7,8 @@ export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const denied = await permissionDeniedResponse("classification.edit");
+  if (denied) return denied;
   const { id: documentId } = await params;
   let body: {
     hsCode?: string;
@@ -72,6 +75,8 @@ export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const denied = await permissionDeniedResponse("classification.edit");
+  if (denied) return denied;
   const { id: documentId } = await params;
   let body: {
     id?: string;
