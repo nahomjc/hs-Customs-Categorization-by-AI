@@ -17,7 +17,7 @@ import { completeHsCode, formatHsCode, hsDigits } from "../hs-code-format";
 import { checkPlausibility } from "../hs-plausibility";
 import { findInCacheSync, getHsReferenceCacheRows } from "../hsReferenceCache";
 import type { ReferenceTieRow } from "../classifyFromReference";
-import type { VddNameConsensus } from "../vdd/search-matches";
+import type { CustomsDeclarationEvidence, VddNameConsensus } from "../vdd/search-matches";
 import { supplierOption } from "./plausibility-gate";
 import {
   PLACEHOLDER_HS,
@@ -231,3 +231,78 @@ export function applyVddNameOption(
   }
   return { ...step, review };
 }
+
+export function customsOption(
+  ev: CustomsDeclarationEvidence | null | undefined,
+  ctx: Pick<Ctx, "texts">,
+): ReviewAlternative | null {
+  if (!ev) return null;
+  const opt = vddOption(
+    { hsCode: ev.hsCode, digits: ev.digits, count: ev.count },
+    ctx,
+  );
+  if (!opt) return null;
+  const decl = ev.declarationNumber
+    ? `declaration ${ev.declarationNumber}`
+    : "a past customs declaration";
+  return {
+    ...opt,
+    origin: "customs",
+    reason: `Customs accepted this code before (${decl}). Suggestion only; a customs line may bundle more than one product.`,
+  };
+}
+
+/**
+ * A customs record with the same product name (inner description row): offered as
+ * a top option, never as the final answer. When it already matches the suggestion,
+ * the declaration number is shown as evidence.
+ */
+export function applyCustomsNameOption(
+  step: StepResult,
+  ev: CustomsDeclarationEvidence | null | undefined,
+  ctx: Pick<Ctx, "texts"> & { label?: string },
+): StepResult {
+  if (!ev || step.isImportItem === false) return step;
+  const option = customsOption(ev, ctx);
+  if (!option) return step;
+  const decl = ev.declarationNumber
+    ? `declaration ${ev.declarationNumber}`
+    : "a past customs declaration";
+  const evInfo = {
+    hsCode: option.hsCode,
+    declarationNumber: ev.declarationNumber ?? null,
+    itemNumber: ev.itemNumber ?? null,
+    description: ev.description,
+  };
+  const evidence = `Customs accepted ${option.hsCode} before (${decl}).`;
+  if (eight(step.hsCode) === eight(option.hsCode)) {
+    const reason = step.review.reason ? `${step.review.reason} ${evidence}` : evidence;
+    return { ...step, review: { ...step.review, required: true, reason, customsDeclaration: evInfo } };
+  }
+  const placeholder = !hsDigits(step.hsCode) || step.hsCode.startsWith("9999");
+  const alternatives = [
+    option,
+    ...step.review.alternatives.filter((a) => eight(a.hsCode) !== eight(option.hsCode)),
+  ].slice(0, MAX_TIE_OPTIONS);
+  const name = (ctx.label ?? "").trim() || "this product";
+  const question =
+    step.review.question ??
+    (placeholder
+      ? `Which of these fits "${name}"?`
+      : `Our suggestion (${formatHsCode(step.hsCode).display}) differs from the code customs accepted before (${option.hsCode}, ${decl}). Which one fits "${name}"?`);
+  return {
+    ...step,
+    review: {
+      ...step.review,
+      required: true,
+      decisionRequired: true,
+      question,
+      reason:
+        step.review.reason ??
+        `${evidence} Please check. A customs line may bundle more than one product.`,
+      alternatives,
+      customsDeclaration: evInfo,
+    },
+  };
+}
+

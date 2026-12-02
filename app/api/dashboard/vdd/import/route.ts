@@ -6,10 +6,8 @@ import { vddCustomFields, vddImportBatches } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { DEFAULT_TENANT_ID } from "@/lib/auth/constants";
 import { validationErrorResponse } from "@/lib/import-cases/api-helpers";
-import {
-  parseVddWorkbookBuffer,
-  serializeInvalidRowsForReport,
-} from "@/lib/vdd/import-vdd-xlsx";
+import { serializeInvalidRowsForReport } from "@/lib/vdd/import-vdd-xlsx";
+import { parseVddSource, detectVddSourceKind, vddFileAcceptMessage, recordsFromReviewedRows } from "@/lib/vdd/parse-source";
 import { type VddColumnMappings, VDD_FIELD_KEYS } from "@/lib/vdd/column-map";
 import { vddImportOptionsSchema } from "@/lib/vdd/validation";
 import { upsertVddParsedRecords } from "@/lib/vdd/upsert-records";
@@ -76,14 +74,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "No file provided" }, { status: 400 });
   }
 
-  const name = file.name.toLowerCase();
-  if (!name.endsWith(".xlsx") && !name.endsWith(".xls")) {
+  if (!detectVddSourceKind(file.name)) {
     return NextResponse.json(
-      { error: "Please upload an Excel file (.xlsx or .xls)" },
+      { error: vddFileAcceptMessage() },
       { status: 400 },
     );
   }
-
   const optionsParsed = vddImportOptionsSchema.safeParse({
     sheetName: form.get("sheetName") || undefined,
     columnMappings: parseColumnMappings(form.get("columnMappings")),
@@ -104,7 +100,7 @@ export async function POST(req: Request) {
     .where(eq(vddCustomFields.tenantId, tenantId))
     .orderBy(asc(vddCustomFields.createdAt));
 
-  const parsed = parseVddWorkbookBuffer(buffer, {
+  const parsed = await parseVddSource(buffer, file.name, {
     sheetName: optionsParsed.data.sheetName,
     columnMappings: optionsParsed.data.columnMappings,
     customFieldMappings: parseCustomFieldMappings(
@@ -115,17 +111,36 @@ export async function POST(req: Request) {
 
   if (!parsed.sheetName) {
     return NextResponse.json(
-      { error: "Workbook has no sheets" },
+      { error: "The file has no readable sheets or pages" },
       { status: 400 },
     );
   }
 
-  if (parsed.validRows.length === 0) {
+  const reviewedRaw = form.get("reviewedRows");
+  let reviewed = parsed;
+  if (typeof reviewedRaw === "string" && reviewedRaw.trim()) {
+    try {
+      const rows: unknown = JSON.parse(reviewedRaw);
+      if (Array.isArray(rows) && rows.length > 0) {
+        const built = recordsFromReviewedRows(rows);
+        reviewed = {
+          ...parsed,
+          validRows: built.validRows,
+          invalidRows: built.invalidRows,
+          totalDataRows: built.validRows.length + built.invalidRows.length,
+        };
+      }
+    } catch {
+      return NextResponse.json({ error: "The reviewed rows could not be read." }, { status: 400 });
+    }
+  }
+
+  if (reviewed.validRows.length === 0) {
     return NextResponse.json(
       {
         error: "No valid VDD rows found. Check column mappings and HS codes.",
-        invalidRowCount: parsed.invalidRows.length,
-        invalidSample: serializeInvalidRowsForReport(parsed.invalidRows, 20),
+        invalidRowCount: reviewed.invalidRows.length,
+        invalidSample: serializeInvalidRowsForReport(reviewed.invalidRows, 20),
       },
       { status: 400 },
     );
@@ -137,11 +152,11 @@ export async function POST(req: Request) {
       tenantId,
       sourceFileName: file.name,
       sourceFileHash: fileHash,
-      sourceType: "xlsx",
+      sourceType: parsed.sourceKind,
       sheetName: parsed.sheetName,
-      rowCount: parsed.totalDataRows,
-      validRowCount: parsed.validRows.length,
-      invalidRowCount: parsed.invalidRows.length,
+      rowCount: reviewed.totalDataRows,
+      validRowCount: reviewed.validRows.length,
+      invalidRowCount: reviewed.invalidRows.length,
       status: "processing",
       importedByUserId: userId,
       columnMappings: {
@@ -161,7 +176,7 @@ export async function POST(req: Request) {
       tenantId,
       batchId: batch.id,
       sourceFileName: file.name,
-      records: parsed.validRows,
+      records: reviewed.validRows,
     });
 
     await db
@@ -170,9 +185,9 @@ export async function POST(req: Request) {
         status: "completed",
         completedAt: new Date(),
         errorReport: {
-          invalidRows: serializeInvalidRowsForReport(parsed.invalidRows),
-          invalidRowCount: parsed.invalidRows.length,
-          qualityFlaggedCount: parsed.validRows.filter(
+          invalidRows: serializeInvalidRowsForReport(reviewed.invalidRows),
+          invalidRowCount: reviewed.invalidRows.length,
+          qualityFlaggedCount: reviewed.validRows.filter(
             (r) => r.dataQualityFlags.length > 0,
           ).length,
           extraColumnCount: parsed.extraHeaders.length,
@@ -188,13 +203,13 @@ export async function POST(req: Request) {
       batchId: batch.id,
       fileName: file.name,
       sheetName: parsed.sheetName,
-      totalRows: parsed.totalDataRows,
-      validRows: parsed.validRows.length,
-      invalidRows: parsed.invalidRows.length,
+      totalRows: reviewed.totalDataRows,
+      validRows: reviewed.validRows.length,
+      invalidRows: reviewed.invalidRows.length,
       inserted: upsertStats.inserted,
       updated: upsertStats.updated,
       skippedDuplicates: upsertStats.skipped,
-      qualityFlaggedCount: parsed.validRows.filter(
+      qualityFlaggedCount: reviewed.validRows.filter(
         (r) => r.dataQualityFlags.length > 0,
       ).length,
       extraHeaders: parsed.extraHeaders,

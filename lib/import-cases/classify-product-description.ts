@@ -12,7 +12,7 @@ import {
 import { loadHsReferenceCache } from "@/lib/hsReference";
 import { isReferencePopulated } from "@/lib/hsReferenceCache";
 import type { VddScoredMatch } from "@/lib/vdd/score-match";
-import { exactNameVddConsensus, summarizeVddEvidence } from "@/lib/vdd/search-matches";
+import { customsDeclarationEvidence, exactNameVddConsensus, summarizeVddEvidence } from "@/lib/vdd/search-matches";
 import { shortProductLabel } from "@/lib/hs-plausibility";
 import { AiReplyError } from "@/lib/ai-json";
 import { createStepDeps } from "./hs-web-deps";
@@ -22,17 +22,24 @@ import { gateFirstPass, gateStepResult } from "./plausibility-gate";
 import { judgeKeywordConflicts } from "./keyword-judge";
 import {
   applyVddNameOption,
+  applyCustomsNameOption,
   buildSupplierBreakReview,
   buildSupplierDifferenceReview,
   buildTieReview,
 } from "./tie-options";
 import { sanitizeNote, type NameHints } from "./product-context";
+import type { DecisionMemoryLookup } from "@/lib/hs-decision-memory/lookup";
+import {
+  buildDecisionMemoryReview,
+  withFuzzyDecisionOptions,
+} from "./decision-memory-apply";
 
 export type ProductClassifySource =
   | "reference_match"
   | "ai_suggestion"
   | "rule_fallback"
-  | "vdd_consensus";
+  | "vdd_consensus"
+  | "decision_memory";
 
 export type ClassifyProductDescriptionResult = ClassificationResult & {
   source: ProductClassifySource;
@@ -178,6 +185,8 @@ export async function classifyProductDescription(
     assumeImportItem?: boolean;
     /** Product name / original wording: they decide what kind of product it is. */
     nameTexts?: Array<string | null | undefined>;
+    /** Remembered approvals for this tenant (looked up by the caller). */
+    decisionMemory?: DecisionMemoryLookup;
   },
 ): Promise<ClassifyProductDescriptionResult> {
   await loadHsReferenceCache();
@@ -211,6 +220,34 @@ export async function classifyProductDescription(
     productLabel,
   ]);
   const optionTexts = [...(options?.nameTexts ?? []), description];
+  const memory = options?.decisionMemory;
+  const exactCustoms = customsDeclarationEvidence(options?.vddMatches, [
+    ...(options?.nameTexts ?? []),
+    productLabel,
+  ]);
+
+  // A code this team already approved for the same (normalised) name.
+  if (memory?.exact && !options?.forceAi && !userNote) {
+    const built = buildDecisionMemoryReview(memory.exact, memory);
+    if (built && !isExcludedHsCode(built.hsCode) && !isCatchAllHsCode(built.hsCode)) {
+      const review = withFuzzyDecisionOptions(built.review, memory, built.hsCode);
+      return {
+        isImportItem: true,
+        hsCode: built.hsCode,
+        category: "Past decision",
+        cleanDescription: description.trim(),
+        confidence: 0.8,
+        source: "decision_memory",
+        aiRawResponse: JSON.stringify({
+          source: "decision_memory",
+          approvalCount: memory.exact.approvalCount,
+          productKey: memory.exact.productKey,
+        }),
+        vddEvidence,
+        review,
+      };
+    }
+  }
 
   const vddConsensus = strongVddHsConsensus(options?.vddMatches);
   if (vddConsensus && !options?.forceAi && !userNote) {
@@ -424,10 +461,16 @@ export async function classifyProductDescription(
     });
     const gatedStep = gateStepResult(rawStep, { ...gateCtx, judged }, gated.rejected);
     // exact-name VDD history: offered as the top option, never final
-    const step = applyVddNameOption(gatedStep, exactVdd, {
+    const stepped = applyVddNameOption(gatedStep, exactVdd, {
       texts: optionTexts,
       label: productLabel,
     });
+    const withCustoms = applyCustomsNameOption(stepped, exactCustoms, {
+      texts: optionTexts,
+      label: productLabel,
+    });
+    const decoratedReview = withFuzzyDecisionOptions(withCustoms.review, memory, withCustoms.hsCode);
+    const step = decoratedReview ? { ...withCustoms, review: decoratedReview } : withCustoms;
 
     return {
       ...result,
@@ -471,10 +514,16 @@ export async function classifyProductDescription(
           ...gateCtx,
           description,
         });
-        const step = applyVddNameOption(gateStepResult(rawStep, { ...gateCtx, judged: judgedFallback }), exactVdd, {
+        const stepped = applyVddNameOption(gateStepResult(rawStep, { ...gateCtx, judged: judgedFallback }), exactVdd, {
           texts: optionTexts,
           label: productLabel,
         });
+    const withCustoms = applyCustomsNameOption(stepped, exactCustoms, {
+      texts: optionTexts,
+      label: productLabel,
+    });
+    const decoratedReview = withFuzzyDecisionOptions(withCustoms.review, memory, withCustoms.hsCode);
+    const step = decoratedReview ? { ...withCustoms, review: decoratedReview } : withCustoms;
         if (step.review.web.used || step.review.alternatives.length > 0 || !isCatchAllHsCode(step.hsCode)) {
           return {
             isImportItem: step.isImportItem,

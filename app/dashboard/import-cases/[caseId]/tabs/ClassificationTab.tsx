@@ -1061,9 +1061,11 @@ function ClassificationTableRow({
             {classification ? (
               <StatusBadge
                 label={
-                  review.webUsed && classification.source === "ai_suggestion"
-                    ? "AI + web"
-                    : sourceLabel(classification.source)
+                  review.decisionMemory
+                    ? "Past decision"
+                    : review.webUsed && classification.source === "ai_suggestion"
+                      ? "AI + web"
+                      : sourceLabel(classification.source)
                 }
                 status={sourceBadgeStatus(classification.source)}
               />
@@ -1221,7 +1223,9 @@ function ReviewDetails({
     review.confidenceNote != null ||
     review.userNoteUsed ||
     review.searchQueries.length > 0 ||
-    review.webError != null;
+    review.webError != null ||
+    review.decisionMemory != null ||
+    review.customsDeclaration != null;
   if (!review.reason && !hasDetails && !review.decisionRequired) return null;
 
   return (
@@ -1258,6 +1262,37 @@ function ReviewDetails({
           </summary>
           <div className="mt-1 max-h-48 space-y-1.5 overflow-y-auto overscroll-y-contain whitespace-normal rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-2 text-slate-600">
             {review.confidenceNote ? <p>{review.confidenceNote}</p> : null}
+            {review.decisionMemory ? (
+              <p>
+                {review.decisionMemory.match === "exact"
+                  ? `From your past decisions (approved ${review.decisionMemory.approvalCount} ${review.decisionMemory.approvalCount === 1 ? "time" : "times"}).`
+                  : `Similar to a past decision (approved ${review.decisionMemory.approvalCount} ${review.decisionMemory.approvalCount === 1 ? "time" : "times"}).`}
+                {review.decisionMemory.sample
+                  ? ` Earlier wording: "${review.decisionMemory.sample}".`
+                  : ""}
+                {" "}A person still has to confirm it.
+              </p>
+            ) : null}
+            {review.customsDeclaration ? (
+              <p>
+                Customs accepted{" "}
+                <span className="font-mono text-slate-800">
+                  {review.customsDeclaration.hsCode}
+                </span>
+                {" "}before
+                {review.customsDeclaration.declarationNumber
+                  ? ` (declaration ${review.customsDeclaration.declarationNumber}` +
+                    (review.customsDeclaration.itemNumber
+                      ? `, item ${review.customsDeclaration.itemNumber}`
+                      : "") +
+                    ")"
+                  : ""}
+                {review.customsDeclaration.description
+                  ? ` for "${review.customsDeclaration.description}"`
+                  : ""}
+                . Suggestion only; a customs line may bundle more than one product.
+              </p>
+            ) : null}
             {review.proposedHsCode ? (
               <p>
                 Proposed by AI / web:{" "}

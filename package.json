@@ -25,7 +25,12 @@
 		"test:hs-ties": "npx tsx scripts/test-hs-ties.ts",
 		"test:hs-hotpot": "npx tsx scripts/test-hs-hotpot.ts",
 		"test:hs-keyword-bank": "npx tsx scripts/test-hs-keyword-bank.ts",
-		"test:export-sad": "npx tsx scripts/test-export-sad.ts"
+		"test:export-sad": "npx tsx scripts/test-export-sad.ts",
+    "test:hs-decision-memory": "npx tsx scripts/test-hs-decision-memory.ts",
+		"test:vdd-customs-pdf": "npx tsx scripts/test-vdd-customs-pdf.ts",
+		"test:import-taxes": "npx tsx scripts/test-import-taxes.ts",
+		"test:accuracy": "npx tsx scripts/test-accuracy-metrics.ts",
+		"test:required-documents": "npx tsx scripts/test-required-documents.ts"
 	},
 	"dependencies": {
 		"@aws-sdk/client-s3": "^3.1121.0",

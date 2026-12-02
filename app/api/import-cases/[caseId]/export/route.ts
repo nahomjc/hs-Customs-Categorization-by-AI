@@ -7,6 +7,8 @@ import {
 import { generateDeclarationCsv } from "@/lib/import-cases/export-declaration";
 import { buildSadDraft } from "@/lib/import-cases/export-sad";
 import { generateSadExcel } from "@/lib/import-cases/export-sad-excel";
+import { excelGroupTaxRows, excelProductTaxRows } from "@/lib/import-taxes/excel-rows";
+import { loadCaseTaxEstimate } from "@/lib/import-taxes/load-estimate";
 import { generateSadPdf } from "@/lib/import-cases/export-sad-pdf";
 import {
   getCaseGroupings,
@@ -75,7 +77,23 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       filename = `${importCase.caseNumber}-SAD-draft.pdf`;
       contentType = "application/pdf";
     } else {
-      buffer = await generateSadExcel(draft);
+      let taxes: Parameters<typeof generateSadExcel>[1] | undefined;
+      try {
+        const estimate = await loadCaseTaxEstimate(caseId, tenantId);
+        if (estimate) {
+          taxes = {
+            groups: excelGroupTaxRows(estimate),
+            products: excelProductTaxRows(estimate),
+            orderText: estimate.orderText,
+          };
+        }
+      } catch (error) {
+        console.warn(
+          "[export] tax columns skipped:",
+          error instanceof Error ? error.message : error,
+        );
+      }
+      buffer = await generateSadExcel(draft, taxes);
       filename = `${importCase.caseNumber}-SAD-draft.xlsx`;
       contentType =
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";

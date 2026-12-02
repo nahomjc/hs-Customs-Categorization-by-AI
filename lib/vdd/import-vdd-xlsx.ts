@@ -20,6 +20,7 @@ export type VddParsedRecord = {
   sourceRowNumber: number;
   importerName: string | null;
   declarationNumber: string | null;
+  itemNumber: string | null;
   hsCode: string;
   unitOfQuantity: string | null;
   originCode: string | null;
@@ -37,6 +38,7 @@ export type VddParsedRecord = {
   width: string | null;
   length: string | null;
   declaredUnitPrice: string | null;
+  assessedUnitPrice: string | null;
   netMass: string | null;
   grossMass: string | null;
   currencyCode: string;
@@ -278,6 +280,10 @@ function parseDataRow(
     "declaration_number",
     getMappedValue(rawRow, mappings, "declaration_number"),
   );
+  const itemNumber = normalizeTextField(
+    "item_number",
+    getMappedValue(rawRow, mappings, "item_number"),
+  );
   const unitOfQuantity = normalizeTextField(
     "unit_of_quantity",
     getMappedValue(rawRow, mappings, "unit_of_quantity"),
@@ -334,6 +340,9 @@ function parseDataRow(
   const declaredUnitPrice = parseOptionalNumber(
     getMappedValue(rawRow, mappings, "declared_unit_price"),
   );
+  const assessedUnitPrice = parseOptionalNumber(
+    getMappedValue(rawRow, mappings, "assessed_unit_price"),
+  );
   const netMass = parseOptionalNumber(
     getMappedValue(rawRow, mappings, "net_mass"),
   );
@@ -371,6 +380,7 @@ function parseDataRow(
     sourceRowNumber,
     importerName,
     declarationNumber,
+    itemNumber,
     hsCode,
     unitOfQuantity,
     originCode,
@@ -388,6 +398,7 @@ function parseDataRow(
     width,
     length,
     declaredUnitPrice,
+    assessedUnitPrice,
     netMass,
     grossMass,
     currencyCode,
@@ -514,6 +525,7 @@ export function parseVddWorkbookBuffer(
             hs_code: valid.hsCode,
             importer_name: valid.importerName,
             declaration_number: valid.declarationNumber,
+            item_number: valid.itemNumber,
             brand_or_make: valid.brandOrMake,
             model: valid.model,
             common_name: valid.commonName,
@@ -522,6 +534,7 @@ export function parseVddWorkbookBuffer(
             country_name: valid.countryName,
             unit_of_quantity: valid.unitOfQuantity,
             declared_unit_price: valid.declaredUnitPrice,
+            assessed_unit_price: valid.assessedUnitPrice,
             currency_code: valid.currencyCode,
             material: valid.material,
             appearance: valid.appearance,

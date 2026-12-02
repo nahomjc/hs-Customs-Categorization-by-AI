@@ -9,6 +9,7 @@ function norm(value: string | null | undefined): string {
 
 export type VddFingerprintInput = {
   declarationNumber?: string | null;
+  itemNumber?: string | null;
   hsCode: string;
   brandOrMake?: string | null;
   model?: string | null;
@@ -27,6 +28,13 @@ export function buildVddDedupeKey(input: VddFingerprintInput): string {
   const brand = norm(input.brandOrMake);
   const model = norm(input.model);
   const decl = norm(input.declarationNumber);
+  const item = norm(input.itemNumber);
+  const desc = norm(input.commercialDescription || input.commonName);
+
+  // Customs lines may bundle several products under one item: desc is part of the key.
+  if (decl && (item || desc)) {
+    return `d:${decl}|i:${item}|c:${desc}`.slice(0, 512);
+  }
 
   if (decl) {
     return `d:${decl}|hs:${hs}|b:${brand}|m:${model}`.slice(0, 512);
@@ -34,7 +42,6 @@ export function buildVddDedupeKey(input: VddFingerprintInput): string {
 
   const origin = norm(input.originCode);
   const price = norm(input.declaredUnitPrice);
-  const desc = norm(input.commercialDescription || input.commonName);
   return `hs:${hs}|b:${brand}|m:${model}|o:${origin}|p:${price}|c:${desc}`.slice(
     0,
     512,

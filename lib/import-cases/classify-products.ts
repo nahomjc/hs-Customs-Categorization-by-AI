@@ -28,6 +28,8 @@ import { AI_MODEL_NAME, PROMPT_VERSION } from "./extraction-schemas";
 import { lookupTariffForHsCode, parseDutyRate, dutyRateOtherCharges } from "./tariff-lookup";
 import { writeAuditLog } from "./queries";
 import { persistVddMatchesForProduct } from "@/lib/vdd/persist-product-matches";
+import { recordClassificationMark } from "@/lib/accuracy/record";
+import { loadDecisionMemoryLookup } from "@/lib/hs-decision-memory/record";
 import {
   getReviewerNote,
   sanitizeNote,
@@ -84,6 +86,7 @@ function mapSourceToClassificationSource(
 ): ClassificationSource {
   if (source === "rule_fallback") return "expert_review";
   if (source === "vdd_consensus") return "reference_match";
+  if (source === "decision_memory") return "reference_match";
   return source;
 }
 
@@ -99,6 +102,9 @@ function buildReasoning(
         }.`
       : "";
 
+  if (result.source === "decision_memory") {
+    return `${result.review?.decisionMemory ? `From your past decisions (approved ${result.review.decisionMemory.approvalCount} times)` : "From your past decisions"}: ${result.cleanDescription}.${vddNote}`;
+  }
   if (result.source === "vdd_consensus") {
     return `VDD brand/model consensus (review only): ${result.hsCode} — ${result.cleanDescription}.${vddNote}`;
   }
@@ -205,6 +211,7 @@ type PersistClassificationOutcome =
 async function persistProductClassification(
   product: typeof importProducts.$inferSelect,
   result: Awaited<ReturnType<typeof classifyProductDescription>>,
+  tenantId: string,
 ): Promise<PersistClassificationOutcome> {
   if (!result.isImportItem || isExcludedHsCode(result.hsCode)) {
     await db
@@ -321,6 +328,15 @@ async function persistProductClassification(
       updatedAt: new Date(),
     })
     .where(eq(importProducts.id, product.id));
+
+  await recordClassificationMark({
+    tenantId,
+    productId: product.id,
+    hsCode: result.hsCode,
+    source: result.source,
+    webUsed: review?.web.used === true,
+    keywordWarning: review ? Boolean(review.keywordWarning) : null,
+  });
 
   return productStatus === "needs_expert_review"
     ? { kind: "needs_review", review }
@@ -467,6 +483,10 @@ async function classifyProductRow(
   const vddResult = await persistVddMatchesForProduct(tenantId, product);
   const vddMatches: VddScoredMatch[] = vddResult.matches.slice(0, 5);
   const productContext = await loadProductContext(product);
+  const decisionMemory = await loadDecisionMemoryLookup(
+    tenantId,
+    product.productName ?? description,
+  );
 
   const result = await classifyProductDescription(description, {
     country: product.countryOfOriginCode ?? undefined,
@@ -477,6 +497,7 @@ async function classifyProductRow(
     context: { text: productContext.text, hints: productContext.hints },
     assumeImportItem: true,
     nameTexts: [product.productName, product.rawDescription],
+    decisionMemory,
   });
 
   // Mark whether suggested HS aligns with any top VDD HS (informational only)
@@ -484,7 +505,7 @@ async function classifyProductRow(
     await updateHsCodeMatchFlags(product.id, result.hsCode, vddMatches);
   }
 
-  const outcome = await persistProductClassification(product, result);
+  const outcome = await persistProductClassification(product, result, tenantId);
   return { ...outcome, source: result.source };
 }
 
@@ -916,6 +937,10 @@ export async function classifySingleImportProduct(
   const vddResult = await persistVddMatchesForProduct(tenantId, product);
   const vddMatches: VddScoredMatch[] = vddResult.matches.slice(0, 5);
   const productContext = await loadProductContext(current);
+  const decisionMemory = await loadDecisionMemoryLookup(
+    tenantId,
+    current.productName ?? description,
+  );
 
   const result = await classifyProductDescription(description, {
     country: product.countryOfOriginCode ?? undefined,
@@ -926,13 +951,14 @@ export async function classifySingleImportProduct(
     context: { text: productContext.text, hints: productContext.hints },
     assumeImportItem: true,
     nameTexts: [product.productName, product.rawDescription],
+    decisionMemory,
   });
 
   if (vddMatches.length > 0 && result.hsCode && !isExcludedHsCode(result.hsCode)) {
     await updateHsCodeMatchFlags(product.id, result.hsCode, vddMatches);
   }
 
-  const outcome = await persistProductClassification(product, result);
+  const outcome = await persistProductClassification(product, result, tenantId);
 
   await db
     .update(importCases)

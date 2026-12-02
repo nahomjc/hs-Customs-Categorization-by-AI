@@ -61,6 +61,15 @@ const icons = {
       />
     </NavIcon>
   ),
+  accuracy: (
+    <NavIcon>
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M9 12.5 11 15l4-5M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z"
+      />
+    </NavIcon>
+  ),
   upload: (
     <NavIcon>
       <path
@@ -272,11 +281,25 @@ export const vddNavLink: NavLink = {
   icon: icons.vdd,
 };
 
+export const decisionsNavLink: NavLink = {
+  href: "/dashboard/decisions",
+  label: "Past decisions",
+  exact: false,
+  icon: icons.vdd,
+};
+
 export const hsCodeSearchNavLink: NavLink = {
   href: "/dashboard/tools/hs-code-search",
   label: "HS code search",
   exact: false,
   icon: icons.hsSearch,
+};
+
+export const accuracyNavLink: NavLink = {
+  href: "/dashboard/accuracy",
+  label: "Accuracy",
+  exact: false,
+  icon: icons.accuracy,
 };
 
 export const settingsLink: NavLink = {
@@ -338,7 +361,9 @@ export function getDashboardNavGroups(
     {
       id: "insights",
       label: "Insights",
-      links: [mainNavLinks[2]],
+      links: options.isAdmin
+        ? [mainNavLinks[2], accuracyNavLink]
+        : [mainNavLinks[2]],
     },
   ];
 
@@ -364,6 +389,7 @@ export function getDashboardNavGroups(
       demoRequestsNavLink,
       adminNavLink,
       vddNavLink,
+      decisionsNavLink,
     );
   }
   if (managementLinks.length > 0) {

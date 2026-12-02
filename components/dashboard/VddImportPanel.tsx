@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -55,6 +55,8 @@ type PreviewResponse = {
   extraColumnCount?: number;
   customFieldMappings?: Record<string, string>;
   customFields?: Array<{ fieldKey: string; label: string }>;
+  sourceKind?: "xlsx" | "csv" | "pdf";
+  parseMethod?: string | null;
   previewRows: PreviewRow[];
   invalidSample: Array<{ sourceRowNumber: number; reasons: string[] }>;
   disclaimer: string;
@@ -114,6 +116,8 @@ type StoredRecord = {
   condition: string | null;
   importerName: string | null;
   declarationNumber: string | null;
+  itemNumber: string | null;
+  assessedUnitPrice: string | null;
   extraAttributes?: Record<string, string> | null;
   dataQualityFlags: unknown;
 };
@@ -131,11 +135,13 @@ type SortField =
 
 const PREVIEW_COLS: VddFieldKey[] = [
   "hs_code",
+  "declaration_number",
+  "item_number",
+  "commercial_description",
   "common_name",
-  "brand_or_make",
-  "model",
   "origin_code",
   "declared_unit_price",
+  "assessed_unit_price",
   "currency_code",
 ];
 
@@ -219,7 +225,14 @@ function RecordsTableBody({
             <DashTd>{row.brandOrMake ?? "—"}</DashTd>
             <DashTd>{row.model ?? "—"}</DashTd>
             <DashTd>{row.originCode ?? row.countryName ?? "—"}</DashTd>
+            <DashTd>
+              <span className="font-mono text-xs">
+                {row.declarationNumber ?? "—"}
+              </span>
+            </DashTd>
+            <DashTd>{row.itemNumber ?? "—"}</DashTd>
             <DashTd>{row.declaredUnitPrice ?? "—"}</DashTd>
+            <DashTd>{row.assessedUnitPrice ?? "—"}</DashTd>
             <DashTd>{row.currencyCode}</DashTd>
             {customFields.map((f) => (
               <DashTd key={f.fieldKey}>
@@ -281,11 +294,12 @@ export function VddImportPanel() {
   const [addingColumn, setAddingColumn] = useState(false);
   const [addColumnModalOpen, setAddColumnModalOpen] = useState(false);
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
+  const [reviewedRows, setReviewedRows] = useState<PreviewRow[]>([]);
   const [batches, setBatches] = useState<BatchRow[]>([]);
   const [previewing, setPreviewing] = useState(false);
   const [importing, setImporting] = useState(false);
   const [loadingBatches, setLoadingBatches] = useState(true);
-  const [summary, setSummary] = useState<ImportSummary | null>(null);
+  const [, setSummary] = useState<ImportSummary | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
 
@@ -461,6 +475,7 @@ export function VddImportPanel() {
   const resetUploadState = () => {
     setFile(null);
     setPreview(null);
+    setReviewedRows([]);
     setSummary(null);
     setSheetName("");
     setSheetNames([]);
@@ -484,12 +499,13 @@ export function VddImportPanel() {
   const acceptFile = (f: File | undefined) => {
     if (!f) return;
     const name = f.name.toLowerCase();
-    if (!name.endsWith(".xlsx") && !name.endsWith(".xls")) {
-      toast.error("Please upload an Excel file (.xlsx or .xls)");
+    if (!name.endsWith(".xlsx") && !name.endsWith(".xls") && !name.endsWith(".csv") && !name.endsWith(".pdf")) {
+      toast.error("Please upload an Excel, CSV or customs declaration PDF file.");
       return;
     }
     setFile(f);
     setPreview(null);
+    setReviewedRows([]);
     setSummary(null);
     setSheetName("");
     setSheetNames([]);
@@ -583,7 +599,7 @@ export function VddImportPanel() {
   const runPreview = async () => {
     const form = buildFormData();
     if (!form) {
-      toast.error("Select an Excel file first");
+      toast.error("Select a file first");
       return;
     }
     setPreviewing(true);
@@ -600,6 +616,7 @@ export function VddImportPanel() {
       setHeaders(data.headers);
       setMappings(data.effectiveMappings);
       setCustomFieldMappings(data.customFieldMappings ?? {});
+      setReviewedRows((data.previewRows ?? []).map((r) => ({ ...r, data: { ...r.data } })));
       toast.success(
         `Preview ready: ${data.validRowCount} valid / ${data.invalidRowCount} invalid`,
       );
@@ -613,12 +630,15 @@ export function VddImportPanel() {
   const runImport = async () => {
     const form = buildFormData();
     if (!form) {
-      toast.error("Select an Excel file first");
+      toast.error("Select a file first");
       return;
     }
     if (!preview) {
       toast.error("Preview the file before importing");
       return;
+    }
+    if (reviewedRows.length > 0) {
+      form.append("reviewedRows", JSON.stringify(reviewedRows));
     }
     setImporting(true);
     try {
@@ -699,13 +719,13 @@ export function VddImportPanel() {
     <div className="w-full min-w-0 space-y-6">
       <PageHeader
         title="VDD import"
-        description="Import historical Valuation Details Declaration rows from Excel. These records support product review only — they do not determine the final HS code or customs value."
+        description="Import historical Valuation Details Declaration rows from Excel, CSV, or a customs declaration PDF. These records support product review only — they do not determine the final HS code or customs value."
       />
 
       <div className="rounded-2xl border border-amber-200/80 bg-amber-50/80 px-4 py-3 text-sm text-amber-950">
         VDD references support review only. They do not determine the final HS
         code or customs value. Re-imports skip exact duplicates and fill empty
-        fields on matching rows (same declaration/HS/brand/model — not “same HS
+        fields on matching rows (same declaration number, item number and description when present).
         only”).
       </div>
 
@@ -772,7 +792,7 @@ export function VddImportPanel() {
           title="All imported VDD rows"
           action={
             <DashButton type="button" onClick={openUploadModal}>
-              Import Excel
+              Import file
             </DashButton>
           }
         />
@@ -784,7 +804,7 @@ export function VddImportPanel() {
               </span>
               <input
                 className={`${dashInputClass} w-full`}
-                placeholder="HS code, brand, model, description, file…"
+                placeholder="HS code, brand, description, declaration, file…"
                 value={allSearch}
                 onChange={(e) => setAllSearch(e.target.value)}
               />
@@ -950,19 +970,22 @@ export function VddImportPanel() {
                           />
                         </button>
                       </DashTh>
+                      <DashTh>Declaration</DashTh>
+                      <DashTh>Item</DashTh>
                       <DashTh>
                         <button
                           type="button"
                           className="inline-flex items-center font-semibold"
                           onClick={() => onAllSort("declaredUnitPrice")}
                         >
-                          Unit price
+                          Declared price
                           <SortMark
                             active={allSortBy === "declaredUnitPrice"}
                             order={allSortOrder}
                           />
                         </button>
                       </DashTh>
+                      <DashTh>Assessed price</DashTh>
                       <DashTh>Currency</DashTh>
                       {customFields.map((f) => (
                         <DashTh key={f.id}>
@@ -1028,7 +1051,7 @@ export function VddImportPanel() {
                       rows={allRows}
                       showFileColumn
                       customFields={customFields}
-                      emptyColSpan={11 + customFields.length}
+                      emptyColSpan={14 + customFields.length}
                     />
                   </DashTbody>
                 </DashTable>
@@ -1154,9 +1177,9 @@ export function VddImportPanel() {
           showClose={!previewing && !importing}
         >
           <DialogHeader>
-            <DialogTitle>Upload Excel</DialogTitle>
+            <DialogTitle>Upload VDD or customs file</DialogTitle>
             <DialogDescription>
-              Preview column mappings, then import valid VDD rows. Historical
+              Review the preview (and fix any rows if needed), then import. Historical
               references only — not a final customs decision.
             </DialogDescription>
           </DialogHeader>
@@ -1213,7 +1236,7 @@ export function VddImportPanel() {
               }}
             >
               <p className="text-sm font-medium text-slate-800">
-                {file ? file.name : "Drop .xlsx here or choose a file"}
+                {file ? file.name : "Drop an Excel, CSV or PDF file here, or choose a file"}
               </p>
               <p className="mt-1 text-xs text-slate-500">
                 File is parsed in memory; only cleaned rows are stored.
@@ -1223,7 +1246,7 @@ export function VddImportPanel() {
                   <span className="sr-only">Choose file</span>
                   <input
                     type="file"
-                    accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                    accept=".xlsx,.xls,.csv,.pdf,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
                     className="block w-full max-w-xs text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3 file:py-2 file:text-sm file:font-medium file:text-white"
                     onChange={(e) =>
                       acceptFile(e.target.files?.[0] ?? undefined)
@@ -1233,7 +1256,7 @@ export function VddImportPanel() {
               </div>
             </div>
 
-            {sheetNames.length > 0 && (
+            {sheetNames.length > 0 && preview?.sourceKind !== "pdf" && (
               <label className="block text-sm">
                 <span className="mb-1 block font-medium text-slate-700">
                   Sheet
@@ -1272,7 +1295,7 @@ export function VddImportPanel() {
                   !file ||
                   !preview ||
                   importing ||
-                  preview.validRowCount === 0
+                reviewedRows.length === 0
                 }
               >
                 {importing ? "Importing…" : "Import valid rows"}
@@ -1281,6 +1304,7 @@ export function VddImportPanel() {
 
             {preview && (
               <>
+                {preview.sourceKind !== "pdf" ? (
                 <div>
                   <h3 className="mb-2 text-sm font-semibold text-slate-900">
                     Column mappings
@@ -1382,9 +1406,24 @@ export function VddImportPanel() {
                   )}
                 </div>
 
+                ) : null}
                 <div>
                   <h3 className="mb-2 text-sm font-semibold text-slate-900">
                     Preview (first 20 rows)
+                    {preview.parseMethod ? (
+                      <p className="mt-1 text-xs font-normal text-slate-500">
+                        {preview.parseMethod === "vision"
+                          ? "Read from page images (no usable text in the PDF)."
+                          : preview.parseMethod === "text"
+                            ? "Read from the PDF text."
+                            : `Parse method: ${preview.parseMethod}`}
+                        {" "}Check each row and fix anything that looks wrong before you import. Nothing is saved until you confirm.
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-xs font-normal text-slate-500">
+                        Check each row and fix anything that looks wrong before you import. Nothing is saved until you confirm.
+                      </p>
+                    )}
                   </h3>
                   <div className="overflow-x-auto">
                     <DashTable>
@@ -1398,12 +1437,12 @@ export function VddImportPanel() {
                         </DashTableHeaderRow>
                       </DashTableHead>
                       <DashTbody>
-                        {preview.previewRows.length === 0 ? (
+                        {reviewedRows.length === 0 ? (
                           <DashTableEmpty colSpan={2 + PREVIEW_COLS.length}>
                             No data rows found
                           </DashTableEmpty>
                         ) : (
-                          preview.previewRows.map((row) => (
+                          reviewedRows.map((row) => (
                             <DashTr key={row.sourceRowNumber}>
                               <DashTd>{row.sourceRowNumber}</DashTd>
                               <DashTd>
@@ -1419,9 +1458,26 @@ export function VddImportPanel() {
                               </DashTd>
                               {PREVIEW_COLS.map((c) => (
                                 <DashTd key={c}>
-                                  <span className="line-clamp-2 max-w-[10rem]">
-                                    {row.data[c] ?? "—"}
-                                  </span>
+                                  <input
+                                    className={`${dashInputClass} w-full min-w-[6.5rem] text-xs`}
+                                    value={row.data[c] ?? ""}
+                                    onChange={(e) =>
+                                      setReviewedRows((rows) =>
+                                        rows.map((r) =>
+                                          r.sourceRowNumber === row.sourceRowNumber
+                                            ? {
+                                                ...r,
+                                                data: {
+                                                  ...r.data,
+                                                  [c]: e.target.value,
+                                                },
+                                              }
+                                            : r,
+                                        ),
+                                      )
+                                    }
+                                    aria-label={VDD_FIELD_LABELS[c]}
+                                  />
                                 </DashTd>
                               ))}
                             </DashTr>
@@ -1451,7 +1507,7 @@ export function VddImportPanel() {
           <DialogHeader>
             <DialogTitle>{modalBatchLabel || "Batch rows"}</DialogTitle>
             <DialogDescription>
-              Rows from this Excel import only. Search and page through them
+              Rows from this import only. Search and page through them
               here. VDD data supports review only.
             </DialogDescription>
           </DialogHeader>
@@ -1491,7 +1547,10 @@ export function VddImportPanel() {
                         <DashTh>Brand</DashTh>
                         <DashTh>Model</DashTh>
                         <DashTh>Origin</DashTh>
-                        <DashTh>Unit price</DashTh>
+                        <DashTh>Declaration</DashTh>
+                        <DashTh>Item</DashTh>
+                        <DashTh>Declared price</DashTh>
+                        <DashTh>Assessed price</DashTh>
                         <DashTh>Currency</DashTh>
                         <DashTh>Extra</DashTh>
                       </DashTableHeaderRow>
@@ -1501,7 +1560,7 @@ export function VddImportPanel() {
                         loading={loadingModal}
                         rows={modalRows}
                         showFileColumn={false}
-                        emptyColSpan={9}
+                        emptyColSpan={12}
                       />
                     </DashTbody>
                   </DashTable>

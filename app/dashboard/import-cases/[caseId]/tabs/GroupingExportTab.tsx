@@ -52,7 +52,21 @@ import {
   GROUPING_STATUS_LABELS,
   type GroupingStatus,
 } from "@/lib/import-cases/constants";
+import {
+  DeclarationTaxSection,
+  PriceRiskBadge,
+  TaxBreakdownDialog,
+} from "@/components/dashboard/import-case/DeclarationTaxSection";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { formatDutyRateFromSnapshot } from "@/lib/import-cases/duty-rate-display";
+import type { GroupTaxView, TaxEstimateView } from "@/lib/import-taxes/types";
 import type { GroupingSnapshot } from "@/lib/import-cases/grouping-progress";
 import type { GroupingWithProducts } from "@/lib/import-cases/grouping-queries";
 import { useGroupingJob } from "@/lib/import-cases/use-grouping-job";
@@ -127,11 +141,45 @@ export function GroupingExportTab({
   const [progressOpen, setProgressOpen] = useState(false);
   const [rerunConfirmOpen, setRerunConfirmOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [pendingExport, setPendingExport] = useState<ExportFormat | null>(null);
+  const [missingDocs, setMissingDocs] = useState<string[]>([]);
   const [downloadMenu, setDownloadMenu] = useState<"header" | "footer" | null>(
     null,
   );
   const [expandedGroupId, setExpandedGroupId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [priceRiskOnly, setPriceRiskOnly] = useState(false);
+  const [estimate, setEstimate] = useState<TaxEstimateView | null>(null);
+  const [taxLoading, setTaxLoading] = useState(true);
+  const [taxError, setTaxError] = useState<string | null>(null);
+  const [taxGroupId, setTaxGroupId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadTaxes() {
+      setTaxLoading(true);
+      setTaxError(null);
+      try {
+        const res = await fetch(`/api/import-cases/${caseId}/tax-estimate`, {
+          cache: "no-store",
+        });
+        if (!res.ok) {
+          if (!cancelled) setTaxError("Tax figures could not be loaded.");
+          return;
+        }
+        const data = (await res.json()) as TaxEstimateView;
+        if (!cancelled) setEstimate(data);
+      } catch {
+        if (!cancelled) setTaxError("Tax figures could not be loaded.");
+      } finally {
+        if (!cancelled) setTaxLoading(false);
+      }
+    }
+    void loadTaxes();
+    return () => {
+      cancelled = true;
+    };
+  }, [caseId, groupings.length]);
 
   const exportMeta = {
     csv: {
@@ -168,9 +216,15 @@ export function GroupingExportTab({
 
   const filteredGroupings = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return groupings;
-    return groupings.filter((row) => groupingSearchHaystack(row).includes(q));
-  }, [groupings, search]);
+    return groupings.filter((row) => {
+      if (priceRiskOnly) {
+        const tax = estimate?.groups.find((g) => g.groupId === row.grouping.id);
+        if (!tax || tax.priceRiskCount === 0) return false;
+      }
+      if (!q) return true;
+      return groupingSearchHaystack(row).includes(q);
+    });
+  }, [groupings, search, priceRiskOnly, estimate]);
 
   const pagination = usePagination(filteredGroupings.length);
   const pageGroupings = filteredGroupings.slice(
@@ -249,6 +303,33 @@ export function GroupingExportTab({
 
   async function handleExport(format: ExportFormat) {
     setDownloadMenu(null);
+    try {
+      const check = await fetch(`/api/import-cases/${caseId}/required-documents`);
+      if (check.ok) {
+        const data = (await check.json()) as {
+          storageAvailable?: boolean;
+          items?: Array<{ status: string; documentName: string }>;
+        };
+        const missing =
+          data.storageAvailable === false
+            ? []
+            : (data.items ?? [])
+                .filter((item) => item.status === "missing")
+                .map((item) => item.documentName);
+        if (missing.length > 0) {
+          setMissingDocs(missing);
+          setPendingExport(format);
+          return;
+        }
+      }
+    } catch {
+      // A missing checklist must not stop the file from downloading.
+    }
+    await runExport(format);
+  }
+
+  async function runExport(format: ExportFormat) {
+    setPendingExport(null);
     setExporting(true);
     try {
       const res = await fetch(
@@ -354,6 +435,14 @@ export function GroupingExportTab({
           Use Re-group so the declaration lines match.
         </div>
       ) : null}
+
+      <DeclarationTaxSection
+        caseId={caseId}
+        estimate={estimate}
+        loading={taxLoading}
+        loadError={taxError}
+        onEstimate={setEstimate}
+      />
 
       <section className="border-b border-slate-100 px-5 py-4">
         <p className="text-sm text-slate-600">
@@ -479,7 +568,37 @@ export function GroupingExportTab({
                 aria-label="Search declaration groups"
               />
             </div>
-            {search.trim() ? (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setPriceRiskOnly(false);
+                  pagination.reset();
+                }}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                  priceRiskOnly
+                    ? "border-slate-200 bg-white text-slate-600"
+                    : "border-[#007bff] bg-[#007bff]/10 text-[#007bff]"
+                }`}
+              >
+                All groups
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPriceRiskOnly(true);
+                  pagination.reset();
+                }}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                  priceRiskOnly
+                    ? "border-amber-300 bg-amber-50 text-amber-900"
+                    : "border-slate-200 bg-white text-slate-600"
+                }`}
+              >
+                Price risks{estimate ? ` · ${estimate.priceRiskCount}` : ""}
+              </button>
+            </div>
+            {search.trim() || priceRiskOnly ? (
               <p className="mt-2 text-xs text-slate-500">
                 {filteredGroupings.length} of {groupings.length} group(s) match
               </p>
@@ -510,7 +629,9 @@ export function GroupingExportTab({
                     colSpan={9}
                     className="px-5 py-8 text-center text-sm text-slate-500"
                   >
-                    No groups match your search.
+                    {priceRiskOnly
+                      ? "No groups have a price risk."
+                      : "No groups match your search."}
                   </td>
                 </tr>
               ) : null}
@@ -519,6 +640,8 @@ export function GroupingExportTab({
                 const dutyRate =
                   formatDutyRateFromSnapshot(products[0]?.tariffSnapshot) ??
                   null;
+                const taxGroup =
+                  estimate?.groups.find((row) => row.groupId === g.id) ?? null;
 
                 return (
                   <GroupingTableRow
@@ -527,12 +650,14 @@ export function GroupingExportTab({
                     products={products}
                     totalQuantity={qty}
                     dutyRate={dutyRate}
+                    taxGroup={taxGroup}
                     expanded={expanded}
                     onToggle={() =>
                       setExpandedGroupId((current) =>
                         current === g.id ? null : g.id,
                       )
                     }
+                    onShowTaxes={() => setTaxGroupId(g.id)}
                   />
                 );
               })}
@@ -579,6 +704,53 @@ export function GroupingExportTab({
         onConfirm={confirmRerunGrouping}
         loading={grouping}
       />
+      <TaxBreakdownDialog
+        open={taxGroupId != null}
+        onOpenChange={(open) => {
+          if (!open) setTaxGroupId(null);
+        }}
+        estimate={estimate}
+        group={estimate?.groups.find((row) => row.groupId === taxGroupId) ?? null}
+      />
+      <Dialog
+        open={pendingExport != null}
+        onOpenChange={(open) => {
+          if (!open && !exporting) setPendingExport(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Some required documents are still missing</DialogTitle>
+            <DialogDescription>
+              You can still download. These documents are marked missing:
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="list-disc space-y-1 pl-5 text-sm text-slate-700">
+            {missingDocs.map((name) => (
+              <li key={name}>{name}</li>
+            ))}
+          </ul>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <DashButton
+              type="button"
+              variant="secondary"
+              disabled={exporting}
+              onClick={() => setPendingExport(null)}
+            >
+              Go back
+            </DashButton>
+            <DashButton
+              type="button"
+              disabled={exporting || pendingExport == null}
+              onClick={() => {
+                if (pendingExport) void runExport(pendingExport);
+              }}
+            >
+              {exporting ? "Exporting…" : "Export anyway"}
+            </DashButton>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashCard>
   );
 }
@@ -588,15 +760,19 @@ function GroupingTableRow({
   products,
   totalQuantity,
   dutyRate,
+  taxGroup,
   expanded,
   onToggle,
+  onShowTaxes,
 }: {
   group: GroupingWithProducts["grouping"];
   products: GroupingWithProducts["products"];
   totalQuantity: number;
   dutyRate: string | null;
+  taxGroup: GroupTaxView | null;
   expanded: boolean;
   onToggle: () => void;
+  onShowTaxes: () => void;
 }) {
   const status = group.status as GroupingStatus;
 
@@ -610,6 +786,11 @@ function GroupingTableRow({
           {group.procedureCode ? (
             <p className="mt-0.5 text-[11px] text-slate-400">
               Proc. {group.procedureCode}
+            </p>
+          ) : null}
+          {taxGroup && taxGroup.priceRiskCount > 0 ? (
+            <p className="mt-1 text-[11px] font-semibold text-amber-800">
+              {taxGroup.priceRiskCount} price risk{taxGroup.priceRiskCount === 1 ? "" : "s"}
             </p>
           ) : null}
         </td>
@@ -655,13 +836,22 @@ function GroupingTableRow({
           />
         </td>
         <td className="px-5 py-3.5 text-right">
-          <button
-            type="button"
-            onClick={onToggle}
-            className="text-xs font-semibold text-indigo-600 hover:text-indigo-700"
-          >
-            {expanded ? "Hide" : "View"}
-          </button>
+          <div className="flex justify-end gap-3">
+            <button
+              type="button"
+              onClick={onShowTaxes}
+              className="text-xs font-semibold text-[#007bff] hover:text-[#0069d9]"
+            >
+              Taxes
+            </button>
+            <button
+              type="button"
+              onClick={onToggle}
+              className="text-xs font-semibold text-[#007bff] hover:text-[#0069d9]"
+            >
+              {expanded ? "Hide" : "View"}
+            </button>
+          </div>
         </td>
       </tr>
       {expanded ? (
@@ -681,10 +871,14 @@ function GroupingTableRow({
                     <th className="px-3 py-2">Description</th>
                     <th className="px-3 py-2 text-right">Qty</th>
                     <th className="px-3 py-2">Unit</th>
+                    <th className="px-3 py-2 text-right">Invoice tax</th>
+                    <th className="px-3 py-2 text-right">Likely customs tax</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {products.map(({ product }) => (
+                  {products.map(({ product }) => {
+                    const tax = taxGroup?.products.find((row) => row.productId === product.id);
+                    return (
                     <tr key={product.id}>
                       <td className="px-3 py-2 tabular-nums text-slate-500">
                         {product.productSequence}
@@ -698,6 +892,11 @@ function GroupingTableRow({
                           }
                           className="text-slate-800"
                         />
+                        {tax?.priceRisk ? (
+                          <div className="mt-1">
+                            <PriceRiskBadge risk={tax.priceRisk} />
+                          </div>
+                        ) : null}
                       </td>
                       <td className="px-3 py-2 text-right tabular-nums text-slate-800">
                         {product.quantity}
@@ -705,8 +904,15 @@ function GroupingTableRow({
                       <td className="px-3 py-2 text-slate-600">
                         {product.unitOfMeasure}
                       </td>
+                      <td className="px-3 py-2 text-right tabular-nums text-slate-800">
+                        {tax?.invoice?.total == null ? "—" : tax.invoice.total.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </td>
+                      <td className="px-3 py-2 text-right tabular-nums text-slate-800">
+                        {tax?.likely?.total == null ? "—" : tax.likely.total.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

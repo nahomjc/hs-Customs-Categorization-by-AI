@@ -43,6 +43,11 @@ export const vddReferenceRecords = pgTable(
       precision: 18,
       scale: 4,
     }),
+    assessedUnitPrice: numeric("assessed_unit_price", {
+      precision: 18,
+      scale: 4,
+    }),
+    itemNumber: varchar("item_number", { length: 40 }),
     netMass: numeric("net_mass", { precision: 18, scale: 3 }),
     grossMass: numeric("gross_mass", { precision: 18, scale: 3 }),
     currencyCode: varchar("currency_code", { length: 3 })

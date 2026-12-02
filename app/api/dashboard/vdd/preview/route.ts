@@ -6,7 +6,7 @@ import { vddCustomFields } from "@/db/schema";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { DEFAULT_TENANT_ID } from "@/lib/auth/constants";
 import { validationErrorResponse } from "@/lib/import-cases/api-helpers";
-import { parseVddWorkbookBuffer } from "@/lib/vdd/import-vdd-xlsx";
+import { parseVddSource, detectVddSourceKind, vddFileAcceptMessage } from "@/lib/vdd/parse-source";
 import {
   type VddColumnMappings,
   VDD_FIELD_KEYS,
@@ -75,14 +75,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "No file provided" }, { status: 400 });
   }
 
-  const name = file.name.toLowerCase();
-  if (!name.endsWith(".xlsx") && !name.endsWith(".xls")) {
+  if (!detectVddSourceKind(file.name)) {
     return NextResponse.json(
-      { error: "Please upload an Excel file (.xlsx or .xls)" },
+      { error: vddFileAcceptMessage() },
       { status: 400 },
     );
   }
-
   const optionsParsed = vddPreviewOptionsSchema.safeParse({
     sheetName: form.get("sheetName") || undefined,
     columnMappings: parseColumnMappings(form.get("columnMappings")),
@@ -104,7 +102,7 @@ export async function POST(req: Request) {
     .where(eq(vddCustomFields.tenantId, tenantId))
     .orderBy(asc(vddCustomFields.createdAt));
 
-  const parsed = parseVddWorkbookBuffer(buffer, {
+  const parsed = await parseVddSource(buffer, file.name, {
     sheetName: optionsParsed.data.sheetName,
     columnMappings: optionsParsed.data.columnMappings,
     customFieldMappings: parseCustomFieldMappings(
@@ -116,7 +114,7 @@ export async function POST(req: Request) {
 
   if (!parsed.sheetName) {
     return NextResponse.json(
-      { error: "Workbook has no sheets" },
+      { error: "The file has no readable sheets or pages" },
       { status: 400 },
     );
   }
@@ -149,6 +147,8 @@ export async function POST(req: Request) {
     invalidRowCount: parsed.invalidRows.length,
     qualityFlaggedCount: qualityFlagged,
     extraHeaders: parsed.extraHeaders,
+    sourceKind: parsed.sourceKind,
+    parseMethod: parsed.parseMethod ?? null,
     extraColumnCount: parsed.extraHeaders.length,
     previewRows: parsed.previewRows,
     invalidSample,
