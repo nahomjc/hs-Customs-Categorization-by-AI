@@ -2,12 +2,12 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { SettingsPageContent } from "@/components/dashboard/SettingsPageContent";
 import {
-  resolveSettingsTab,
   settingsTabDescription,
+  type SettingsTabId,
 } from "@/lib/settings/settings-tabs";
 import { PageHeader } from "@/components/dashboard/ui";
+import { loadAccessContext } from "@/lib/auth/access-context";
 import { clampPreferencesForRole } from "@/lib/auth/settings-meta";
-import { canUseTenantDocumentScope } from "@/lib/settings/document-scope";
 import { getUserPreferences } from "@/lib/settings/user-settings";
 import { getDashboardUserDetail } from "@/lib/dashboard/users";
 import { DEFAULT_TENANT_ID } from "@/lib/auth/constants";
@@ -40,9 +40,18 @@ export default async function SettingsPage({ searchParams }: PageProps) {
     tenantId: DEFAULT_TENANT_ID,
   };
 
-  const role = profile.role ?? "user";
-  const isAdmin = role === "admin";
-  const activeTab = resolveSettingsTab(tabParam, isAdmin);
+  const access = await loadAccessContext();
+  const role = access.legacyRole ?? profile.role ?? "user";
+  const isAdmin = access.can("settings.channels.view");
+  const allowedTabs: SettingsTabId[] = ["general"];
+  if (access.can("settings.channels.view")) allowedTabs.push("channels");
+  if (access.can("settings.import_taxes.view")) allowedTabs.push("import-taxes");
+  if (access.can("settings.required_documents.view")) {
+    allowedTabs.push("required-documents");
+  }
+  const activeTab = allowedTabs.includes(tabParam as SettingsTabId)
+    ? (tabParam as SettingsTabId)
+    : "general";
   const preferences = clampPreferencesForRole(
     await getUserPreferences(user.id),
     role,
@@ -62,8 +71,12 @@ export default async function SettingsPage({ searchParams }: PageProps) {
           fullName={profile.fullName}
           role={role}
           preferences={preferences}
-          canManageScope={canUseTenantDocumentScope(role)}
+          canManageScope={access.can("settings.document_scope")}
           isAdmin={isAdmin}
+          allowedTabs={allowedTabs}
+          canEditChannels={access.can("settings.channels.edit")}
+          canEditImportTaxes={access.can("settings.import_taxes.edit")}
+          canEditRequiredDocuments={access.can("settings.required_documents.edit")}
         />
       </Suspense>
     </div>

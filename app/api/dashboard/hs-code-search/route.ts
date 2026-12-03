@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdminOrAssessor } from "@/lib/auth/require-admin";
+import { requirePermission } from "@/lib/auth/guard";
 import { DEFAULT_TENANT_ID } from "@/lib/auth/constants";
 import { validationErrorResponse } from "@/lib/import-cases/api-helpers";
 import { getRecentHsCodeSearches } from "@/lib/hs-code-search/history";
@@ -13,7 +13,7 @@ import {
  * GET  — recent searches for the current user.
  */
 export async function POST(request: Request) {
-  const access = await requireAdminOrAssessor();
+  const access = await requirePermission("hs_search.view");
   if (!access.ok) {
     return NextResponse.json({ error: access.error }, { status: access.status });
   }
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
 }
 
 export async function GET(request: Request) {
-  const access = await requireAdminOrAssessor();
+  const access = await requirePermission("hs_search.view");
   if (!access.ok) {
     return NextResponse.json({ error: access.error }, { status: access.status });
   }

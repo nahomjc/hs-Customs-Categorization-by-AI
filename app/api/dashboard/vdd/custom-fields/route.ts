@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { vddCustomFields } from "@/db/schema";
-import { requireAdmin } from "@/lib/auth/require-admin";
+import { requirePermission } from "@/lib/auth/guard";
 import { DEFAULT_TENANT_ID } from "@/lib/auth/constants";
 import { slugifyVddFieldKey } from "@/lib/vdd/fingerprint";
 import { z } from "zod";
@@ -23,7 +23,7 @@ const createSchema = z.object({
 });
 
 export async function GET() {
-  const admin = await requireAdmin();
+  const admin = await requirePermission("vdd.view");
   if (!admin.ok) {
     return NextResponse.json({ error: admin.error }, { status: admin.status });
   }
@@ -48,7 +48,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const admin = await requireAdmin();
+  const admin = await requirePermission("vdd.edit");
   if (!admin.ok) {
     return NextResponse.json({ error: admin.error }, { status: admin.status });
   }
@@ -102,7 +102,7 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const admin = await requireAdmin();
+  const admin = await requirePermission("vdd.edit");
   if (!admin.ok) {
     return NextResponse.json({ error: admin.error }, { status: admin.status });
   }

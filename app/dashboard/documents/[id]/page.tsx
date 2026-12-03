@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import { AccessDenied } from "@/components/dashboard/AccessDenied";
+import { enforceAnyPage } from "@/lib/auth/guard";
 import { db } from "@/db";
 import { clampPreferencesForRole } from "@/lib/auth/settings-meta";
 import { getAuthUser } from "@/lib/auth/session";
@@ -27,6 +29,11 @@ export default async function DocumentPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const gate = await enforceAnyPage(["history.view", "import_cases.view"], {
+    clientTo: "/dashboard/my-shipments",
+  });
+  if (!gate.ok) return <AccessDenied />;
+
   const { id } = await params;
   let doc: (typeof documents)["$inferSelect"] | undefined;
   try {

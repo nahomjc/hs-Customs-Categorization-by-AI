@@ -1,8 +1,8 @@
-import { redirect } from "next/navigation";
+import { AccessDenied } from "@/components/dashboard/AccessDenied";
 import { AccuracyDashboard } from "@/components/dashboard/AccuracyDashboard";
 import { AnalyticsDateFilter } from "@/components/dashboard/AnalyticsDateFilter";
 import { PageHeader } from "@/components/dashboard/ui";
-import { requireAdmin } from "@/lib/auth/require-admin";
+import { enforcePage } from "@/lib/auth/guard";
 import { loadAccuracyDashboard } from "@/lib/accuracy/load";
 import { parseAnalyticsRange } from "@/lib/dashboard-analytics-utils";
 import { getTenantId } from "@/lib/import-cases/queries";
@@ -14,8 +14,8 @@ export default async function AccuracyPage({
 }: {
   searchParams: Promise<{ from?: string; to?: string }>;
 }) {
-  const admin = await requireAdmin();
-  if (!admin.ok) redirect("/dashboard");
+  const gate = await enforcePage("accuracy.view");
+  if (!gate.ok) return <AccessDenied />;
 
   const params = await searchParams;
   const { fromKey, toKey } = parseAnalyticsRange(params);

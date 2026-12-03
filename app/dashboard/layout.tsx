@@ -10,8 +10,8 @@ import {
   mustChangePasswordFromMeta,
   SET_PASSWORD_PATH,
 } from "@/lib/auth/must-change-password";
+import { loadAccessContext } from "@/lib/auth/access-context";
 import { getSessionUserProfile } from "@/lib/auth/require-admin";
-import { canAccessPersonalShipments, isClientRole } from "@/lib/auth/roles";
 import { toUserMenuUser } from "@/lib/auth/user-display";
 import { getAuthUser } from "@/lib/auth/session";
 import { listClientNotifications } from "@/lib/dashboard/client-shipments";
@@ -55,9 +55,10 @@ export default async function DashboardLayout({
     }
   }
 
-  const role = profileSession?.profile?.role;
-  const isClient = isClientRole(role);
-  const personalShipments = canAccessPersonalShipments(role);
+  const access = await loadAccessContext();
+  const isClient = access.isClientPortal;
+  const personalShipments =
+    isClient || access.legacyRole === "admin" || access.can("notifications.view");
   const clientNotifications =
     personalShipments && user?.id
       ? await listClientNotifications(user.id, 12)
@@ -78,7 +79,9 @@ export default async function DashboardLayout({
               <DashboardNav
                 user={toUserMenuUser(user, profileSession?.profile)}
                 isClient={isClient}
-                showMyShipmentsLink={role === "admin"}
+                showMyShipmentsLink={
+                  access.legacyRole === "admin" || access.can("notifications.view")
+                }
               />
             </div>
           ) : null}
@@ -90,7 +93,7 @@ export default async function DashboardLayout({
           {children}
         </main>
       </div>
-      {profileSession?.profile?.role !== "client" ? (
+      {!isClient ? (
         <Suspense fallback={null}>
           <DashboardAssistantChat />
         </Suspense>

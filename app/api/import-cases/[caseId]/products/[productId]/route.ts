@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { importProducts } from "@/db/schema";
 import { getAuthUser } from "@/lib/auth/session";
+import { permissionDeniedResponse } from "@/lib/auth/guard";
 import {
   notFoundResponse,
   unauthorizedResponse,
@@ -23,6 +24,9 @@ type RouteParams = {
 export async function PATCH(request: NextRequest, { params }: RouteParams) {
   const user = await getAuthUser();
   if (!user?.id) return unauthorizedResponse();
+
+  const denied = await permissionDeniedResponse("classification.edit");
+  if (denied) return denied;
 
   const { caseId, productId } = await params;
   const tenantId = getTenantId();

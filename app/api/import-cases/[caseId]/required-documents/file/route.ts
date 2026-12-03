@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { v4 as uuid } from "uuid";
-import { getSessionUserProfile } from "@/lib/auth/require-admin";
-import { isStaffRole } from "@/lib/auth/roles";
+import { permissionDeniedResponse } from "@/lib/auth/guard";
+import type { PermissionKey } from "@/lib/auth/permission-catalog";
 import { getAuthUser } from "@/lib/auth/session";
 import { notFoundResponse, unauthorizedResponse } from "@/lib/import-cases/api-helpers";
 import { getImportCaseById, getTenantId, writeAuditLog } from "@/lib/import-cases/queries";
@@ -20,7 +20,7 @@ const ALLOWED_EXTENSIONS = new Set(["pdf", "docx", "xlsx", "xls", "csv", "png", 
 const MAX_BYTES = 15 * 1024 * 1024;
 
 export async function GET(request: NextRequest, { params }: RouteParams) {
-  const gate = await requireStaffCase();
+  const gate = await requireStaffCase("import_cases.view");
   if (!gate.ok) return gate.response;
   const { caseId } = await params;
   const tenantId = getTenantId();
@@ -54,7 +54,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 }
 
 export async function POST(request: NextRequest, { params }: RouteParams) {
-  const gate = await requireStaffCase();
+  const gate = await requireStaffCase("import_cases.edit");
   if (!gate.ok) return gate.response;
   const { caseId } = await params;
   const tenantId = getTenantId();
@@ -133,17 +133,12 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   return NextResponse.json(await loadCaseChecklist(caseId, tenantId));
 }
 
-async function requireStaffCase(): Promise<
-  { ok: true; userId: string } | { ok: false; response: NextResponse }
-> {
+async function requireStaffCase(
+  permission: PermissionKey,
+): Promise<{ ok: true; userId: string } | { ok: false; response: NextResponse }> {
   const user = await getAuthUser();
   if (!user?.id) return { ok: false, response: unauthorizedResponse() };
-  const session = await getSessionUserProfile();
-  if (!isStaffRole(session?.profile?.role)) {
-    return {
-      ok: false,
-      response: NextResponse.json({ error: "Forbidden" }, { status: 403 }),
-    };
-  }
+  const denied = await permissionDeniedResponse(permission);
+  if (denied) return { ok: false, response: denied };
   return { ok: true, userId: user.id };
 }

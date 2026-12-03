@@ -2,8 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { MyShipmentsView } from "@/components/dashboard/client/MyShipmentsView";
 import { PageHeader } from "@/components/dashboard/ui";
-import { getSessionUserProfile } from "@/lib/auth/require-admin";
-import { canAccessPersonalShipments } from "@/lib/auth/roles";
+import { loadAccessContext } from "@/lib/auth/access-context";
 import { getAuthUser } from "@/lib/auth/session";
 import { listClientShipments } from "@/lib/dashboard/client-shipments";
 import {
@@ -26,9 +25,8 @@ export default async function MyShipmentsPage({ searchParams }: PageProps) {
   const user = await getAuthUser();
   if (!user?.id) redirect("/login?redirect=/dashboard/my-shipments");
 
-  const session = await getSessionUserProfile();
-  const role = session?.profile?.role;
-  if (!canAccessPersonalShipments(role)) {
+  const access = await loadAccessContext();
+  if (!access.isClientPortal && !access.can("notifications.view")) {
     redirect("/dashboard/import-cases");
   }
 

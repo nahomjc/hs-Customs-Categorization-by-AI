@@ -1,5 +1,6 @@
 "use server";
 
+import { assertPermission } from "@/lib/auth/guard";
 import { db } from "@/db";
 import { documents } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -11,6 +12,12 @@ import type { FileType } from "@/lib/extractText";
 
 /** Parse file into line items (fast). Client should call `classifyDocumentBatch` next. */
 export async function startProcessingDocument(documentId: string) {
+  const denied = await assertPermission([
+    "upload.edit",
+    "classification.edit",
+    "import_cases.edit",
+  ]);
+  if (denied) return denied;
   const [doc] = await db
     .select()
     .from(documents)
@@ -71,6 +78,8 @@ export async function startProcessingDocument(documentId: string) {
 
 /** Classify the next batch of items (safe to call repeatedly; resumes stuck jobs). */
 export async function runClassificationBatch(documentId: string) {
+  const denied = await assertPermission(["classification.edit", "upload.edit"]);
+  if (denied) return denied;
   const [doc] = await db
     .select({ status: documents.status })
     .from(documents)

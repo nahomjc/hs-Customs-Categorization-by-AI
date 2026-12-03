@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "crypto";
-import { requireAdmin } from "@/lib/auth/require-admin";
+import { requirePermission } from "@/lib/auth/guard";
 import { getTenantId } from "@/lib/import-cases/queries";
 import { normalizeEthiopiaPhone } from "@/lib/notifications/phone";
 import {
@@ -21,7 +21,7 @@ import { type SmsProvider } from "@/lib/notifications/channel-settings";
 import { getAppOrigin } from "@/lib/auth/redirect-origin";
 
 export async function GET() {
-  const admin = await requireAdmin();
+  const admin = await requirePermission("settings.channels.view");
   if (!admin.ok) {
     return NextResponse.json({ error: admin.error }, { status: admin.status });
   }
@@ -35,7 +35,7 @@ export async function GET() {
 }
 
 export async function PATCH(request: NextRequest) {
-  const admin = await requireAdmin();
+  const admin = await requirePermission("settings.channels.edit");
   if (!admin.ok) {
     return NextResponse.json({ error: admin.error }, { status: admin.status });
   }
@@ -128,7 +128,7 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const admin = await requireAdmin();
+  const admin = await requirePermission("settings.channels.edit");
   if (!admin.ok) {
     return NextResponse.json({ error: admin.error }, { status: admin.status });
   }

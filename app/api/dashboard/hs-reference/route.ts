@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth/require-admin";
+import { requirePermission } from "@/lib/auth/guard";
 import {
   getReferenceStatsFromDb,
   listReferenceDb,
@@ -17,7 +17,7 @@ const SORT_FIELDS = new Set<HsReferenceSortField>([
 ]);
 
 export async function GET(req: Request) {
-  const admin = await requireAdmin();
+  const admin = await requirePermission("hs_reference.view");
   if (!admin.ok) {
     return NextResponse.json({ error: admin.error }, { status: admin.status });
   }

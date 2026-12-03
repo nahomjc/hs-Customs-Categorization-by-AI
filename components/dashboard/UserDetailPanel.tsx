@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AuditLogTable } from "@/components/dashboard/AuditLogTable";
 import { UserAccessSettingsCard } from "@/components/dashboard/UserAccessSettingsCard";
 import { DashCard, DashCardHeader, DashLink, StatusBadge } from "@/components/dashboard/ui";
+import type { AssignableRoleOption } from "@/lib/auth/assignable-roles";
 import { USER_ROLE_LABELS, isUserRole } from "@/lib/auth/roles";
 import type { getDashboardUserDetail } from "@/lib/dashboard/users";
 import type { AuditLogView } from "@/lib/import-cases/audit-queries";
@@ -55,6 +56,8 @@ type UserDetailPanelProps = {
   canManageRoles?: boolean;
   /** Logged-in viewer role (for permission hints on admin pages). */
   viewerRole?: string | null;
+  roleOptions?: AssignableRoleOption[];
+  selectedRoleId?: string;
 };
 
 export function UserDetailPanel({
@@ -63,10 +66,12 @@ export function UserDetailPanel({
   variant = "admin",
   canManageRoles = false,
   viewerRole = null,
+  roleOptions,
+  selectedRoleId,
 }: UserDetailPanelProps) {
-  const roleLabel = isUserRole(user.role)
-    ? USER_ROLE_LABELS[user.role]
-    : user.role;
+  const roleLabel =
+    roleOptions?.find((option) => option.id === selectedRoleId)?.label ??
+    (isUserRole(user.role) ? USER_ROLE_LABELS[user.role] : user.role);
   const phone = getDisplayPhone(user);
 
   return (
@@ -170,6 +175,8 @@ export function UserDetailPanel({
           phoneVerified={Boolean(user.phoneVerified)}
           canEdit={canManageRoles}
           viewerRole={viewerRole}
+          roleOptions={roleOptions}
+          selectedRoleId={selectedRoleId}
         />
       ) : null}
 

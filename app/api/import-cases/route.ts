@@ -3,12 +3,9 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { importCases, users } from "@/db/schema";
 import { ensureUserProfile } from "@/lib/auth/ensure-profile";
-import {
-  isClientRole,
-  isImportCaseRecipientRole,
-  isStaffRole,
-} from "@/lib/auth/roles";
-import { getSessionUserProfile } from "@/lib/auth/require-admin";
+import { permissionDeniedResponse } from "@/lib/auth/guard";
+import { loadAccessContext } from "@/lib/auth/access-context";
+import { isImportCaseRecipientRole } from "@/lib/auth/roles";
 import { getAuthUser } from "@/lib/auth/session";
 import {
   unauthorizedResponse,
@@ -32,8 +29,7 @@ export async function GET(request: NextRequest) {
   const user = await getAuthUser();
   if (!user?.id) return unauthorizedResponse();
 
-  const session = await getSessionUserProfile();
-  const role = session?.profile?.role ?? "user";
+  const access = await loadAccessContext();
 
   const params = Object.fromEntries(request.nextUrl.searchParams.entries());
   const parsed = listImportCasesQuerySchema.safeParse(params);
@@ -41,7 +37,7 @@ export async function GET(request: NextRequest) {
 
   const tenantId = getTenantId();
 
-  if (isClientRole(role)) {
+  if (access.isClientPortal) {
     const result = await listImportCases({
       tenantId,
       search: parsed.data.search,
@@ -55,7 +51,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(result);
   }
 
-  if (!isStaffRole(role)) return unauthorizedResponse();
+  const denied = await permissionDeniedResponse("import_cases.view");
+  if (denied) return denied;
 
   const result = await listImportCases({
     tenantId,
@@ -74,10 +71,8 @@ export async function POST(request: NextRequest) {
   const user = await getAuthUser();
   if (!user?.id || !user.email) return unauthorizedResponse();
 
-  const session = await getSessionUserProfile();
-  if (!isStaffRole(session?.profile?.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const denied = await permissionDeniedResponse("import_cases.edit");
+  if (denied) return denied;
 
   await ensureUserProfile({
     id: user.id,

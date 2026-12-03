@@ -1,14 +1,12 @@
-import { redirect } from "next/navigation";
+import { AccessDenied } from "@/components/dashboard/AccessDenied";
 import { HsCodeSearchPanel } from "@/components/dashboard/HsCodeSearchPanel";
-import { requireAdminOrAssessor } from "@/lib/auth/require-admin";
+import { enforcePage } from "@/lib/auth/guard";
 
 export const dynamic = "force-dynamic";
 
 export default async function HsCodeSearchPage() {
-  const access = await requireAdminOrAssessor();
-  if (!access.ok) {
-    redirect("/dashboard");
-  }
+  const gate = await enforcePage("hs_search.view");
+  if (!gate.ok) return <AccessDenied />;
 
   return <HsCodeSearchPanel />;
 }

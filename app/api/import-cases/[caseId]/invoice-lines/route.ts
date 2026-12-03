@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { importCaseDocuments, invoiceLines } from "@/db/schema";
 import { getAuthUser } from "@/lib/auth/session";
+import { permissionDeniedResponse } from "@/lib/auth/guard";
 import {
   notFoundResponse,
   unauthorizedResponse,
@@ -27,6 +28,9 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
   const user = await getAuthUser();
   if (!user?.id) return unauthorizedResponse();
 
+  const denied = await permissionDeniedResponse("import_cases.view");
+  if (denied) return denied;
+
   const { caseId } = await params;
   const tenantId = getTenantId();
   const importCase = await getImportCaseById(caseId, tenantId);
@@ -39,6 +43,9 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
 export async function POST(request: NextRequest, { params }: RouteParams) {
   const user = await getAuthUser();
   if (!user?.id) return unauthorizedResponse();
+
+  const denied = await permissionDeniedResponse("import_cases.edit");
+  if (denied) return denied;
 
   const { caseId } = await params;
   const tenantId = getTenantId();

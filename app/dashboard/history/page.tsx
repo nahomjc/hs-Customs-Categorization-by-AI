@@ -1,13 +1,12 @@
-import { redirect } from "next/navigation";
+import { AccessDenied } from "@/components/dashboard/AccessDenied";
 import { PageHeader } from "@/components/dashboard/ui";
 import { db } from "@/db";
 import { documents } from "@/db/schema";
+import { enforcePage } from "@/lib/auth/guard";
 import {
   clampPreferencesForRole,
   DEFAULT_PREFERENCES,
 } from "@/lib/auth/settings-meta";
-import { getSessionUserProfile } from "@/lib/auth/require-admin";
-import { isClientRole, isStaffRole } from "@/lib/auth/roles";
 import { documentScopeFilter } from "@/lib/settings/document-scope";
 import { getUserPreferences } from "@/lib/settings/user-settings";
 import { desc } from "drizzle-orm";
@@ -23,13 +22,11 @@ export default async function HistoryPage() {
     createdAt: Date | null;
   }[] = [];
 
-  const session = await getSessionUserProfile();
-  if (isClientRole(session?.profile?.role)) {
-    redirect("/dashboard/my-shipments");
-  }
-  if (!isStaffRole(session?.profile?.role)) {
-    redirect("/dashboard");
-  }
+  const gate = await enforcePage("history.view", {
+    clientTo: "/dashboard/my-shipments",
+  });
+  if (!gate.ok) return <AccessDenied />;
+  const session = gate.access.session;
   const authUser = session?.authUser;
   const prefs = authUser?.id
     ? clampPreferencesForRole(
@@ -47,7 +44,8 @@ export default async function HistoryPage() {
               email: authUser.email,
               role: session?.profile?.role,
             },
-            prefs
+            prefs,
+            gate.access.can("settings.document_scope"),
           )
         : undefined;
 

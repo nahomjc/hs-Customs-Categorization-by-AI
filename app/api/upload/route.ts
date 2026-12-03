@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { documents } from "@/db/schema";
 import { ensureUserProfile } from "@/lib/auth/ensure-profile";
 import { DEFAULT_TENANT_ID } from "@/lib/auth/constants";
+import { permissionDeniedResponse } from "@/lib/auth/guard";
 import { getAuthUser } from "@/lib/auth/session";
 import { uploadObject } from "@/lib/storage/r2";
 
@@ -21,6 +22,9 @@ export async function POST(req: NextRequest) {
   if (!user.email) {
     return Response.json({ error: "Account email is required" }, { status: 400 });
   }
+
+  const denied = await permissionDeniedResponse("upload.edit");
+  if (denied) return denied;
 
   await ensureUserProfile({
     id: user.id,

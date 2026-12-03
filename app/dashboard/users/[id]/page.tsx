@@ -1,9 +1,10 @@
-import { redirect } from "next/navigation";
+import { AccessDenied } from "@/components/dashboard/AccessDenied";
 import { Breadcrumbs } from "@/components/dashboard/ui";
 import { UserDetailPanel } from "@/components/dashboard/UserDetailPanel";
-import { canManageUsers } from "@/lib/auth/permissions";
+import { listStoredRoles, lookupAccessRoleNames } from "@/lib/auth/access-roles-store";
+import { assignableRoleOptions, selectedAssignableRole } from "@/lib/auth/assignable-roles";
+import { enforcePage } from "@/lib/auth/guard";
 import { getDashboardUserDetail } from "@/lib/dashboard/users";
-import { getSessionUserProfile, requireAdminOrAssessor } from "@/lib/auth/require-admin";
 import { getUserAuditLogs } from "@/lib/import-cases/audit-queries";
 
 export const dynamic = "force-dynamic";
@@ -13,20 +14,21 @@ type PageProps = {
 };
 
 export default async function UserDetailPage({ params }: PageProps) {
-  const access = await requireAdminOrAssessor();
-  if (!access.ok) {
-    redirect("/dashboard");
-  }
+  const gate = await enforcePage("users.view");
+  if (!gate.ok) return <AccessDenied />;
 
   const { id } = await params;
-  const [user, session] = await Promise.all([
-    getDashboardUserDetail(id),
-    getSessionUserProfile(),
-  ]);
+  const user = await getDashboardUserDetail(id);
 
   const activityLog =
     user != null ? await getUserAuditLogs(user.id, user.tenantId) : [];
-  const canManageRoles = canManageUsers(session?.profile?.role);
+  const canManageRoles = gate.access.can("users.manage");
+  const listed = gate.access.tenantId
+    ? await listStoredRoles(gate.access.tenantId)
+    : { ready: false as const };
+  const roleOptions = assignableRoleOptions(listed.ready ? listed.roles : null);
+  const names = user ? await lookupAccessRoleNames([user.id]) : null;
+  const accessRoleId = user ? names?.get(user.id)?.accessRoleId ?? null : null;
 
   if (!user) {
     return (
@@ -61,7 +63,12 @@ export default async function UserDetailPage({ params }: PageProps) {
         user={user}
         activityLog={activityLog}
         canManageRoles={canManageRoles}
-        viewerRole={session?.profile?.role ?? null}
+        viewerRole={gate.access.legacyRole}
+        roleOptions={roleOptions}
+        selectedRoleId={selectedAssignableRole(
+          { role: user.role, accessRoleId },
+          roleOptions,
+        )}
       />
     </div>
   );

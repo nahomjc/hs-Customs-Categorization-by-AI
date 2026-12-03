@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { hsCodeReference } from "@/db/schema";
-import { requireAdmin } from "@/lib/auth/require-admin";
+import { requirePermission } from "@/lib/auth/guard";
 import { parseHsTariffBookBuffer } from "@/lib/importHsTariffBook";
 import {
   invalidateHsReferenceCacheServer,
@@ -10,7 +10,7 @@ import {
 } from "@/lib/hsReference";
 
 export async function POST(req: Request) {
-  const admin = await requireAdmin();
+  const admin = await requirePermission("hs_reference.edit");
   if (!admin.ok) {
     return NextResponse.json({ error: admin.error }, { status: admin.status });
   }

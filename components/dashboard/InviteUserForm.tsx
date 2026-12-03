@@ -11,11 +11,19 @@ import {
   PageHeader,
   dashSelectClass,
 } from "@/components/dashboard/ui";
+import {
+  isAccessRoleId,
+  type AssignableRoleOption,
+} from "@/lib/auth/assignable-roles";
 
 const fieldClass =
   "w-full py-2.5 px-3 text-sm text-gray-900 bg-white border border-gray-200 rounded-xl focus:outline-none focus:border-[#007bff] focus:ring-[3px] focus:ring-[#007bff]/12";
 
-export function InviteUserForm() {
+export function InviteUserForm({
+  roleOptions = [],
+}: {
+  roleOptions?: AssignableRoleOption[];
+}) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
 
@@ -24,12 +32,14 @@ export function InviteUserForm() {
     setLoading(true);
 
     const form = new FormData(e.currentTarget);
+    const roleValue = String(form.get("role") ?? "user");
     const payload = {
       email: String(form.get("email") ?? "").trim(),
       fullName: String(form.get("fullName") ?? "").trim(),
       phone: String(form.get("phone") ?? "").trim(),
       password: String(form.get("password") ?? ""),
-      role: String(form.get("role") ?? "user"),
+      role: isAccessRoleId(roleValue) ? "user" : roleValue,
+      accessRoleId: isAccessRoleId(roleValue) ? roleValue : null,
       emailVerified: form.get("emailVerified") === "on",
       phoneVerified: form.get("phoneVerified") === "on",
     };
@@ -131,16 +141,28 @@ export function InviteUserForm() {
             <select
               id="invite-role"
               name="role"
-              defaultValue="user"
+              defaultValue={
+                roleOptions.find((option) => option.systemKey === "staff")?.id ??
+                "user"
+              }
               className={dashSelectClass}
             >
-              <option value="user">User</option>
-              <option value="assessor">Assessor</option>
-              <option value="client">Client</option>
-              <option value="admin">Admin</option>
+              {(roleOptions.length > 0
+                ? roleOptions
+                : [
+                    { id: "user", label: "User", systemKey: "staff" },
+                    { id: "assessor", label: "Assessor", systemKey: "assessor" },
+                    { id: "client", label: "Client", systemKey: "client" },
+                    { id: "admin", label: "Admin", systemKey: "admin" },
+                  ]
+              ).map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
             </select>
             <p className="mt-1.5 text-xs text-gray-500">
-              Clients see shipment tracking only. Staff can manage import cases.
+              Clients see shipment tracking only. Other roles use the pages you tick for that role.
             </p>
           </div>
           <div className="rounded-xl border border-gray-100 bg-gray-50/80 px-4 py-3 space-y-3">

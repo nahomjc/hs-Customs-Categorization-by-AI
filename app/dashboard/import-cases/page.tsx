@@ -1,20 +1,16 @@
-import { redirect } from "next/navigation";
+import { AccessDenied } from "@/components/dashboard/AccessDenied";
 import { DashButton, PageHeader } from "@/components/dashboard/ui";
-import { getSessionUserProfile } from "@/lib/auth/require-admin";
-import { isClientRole, isStaffRole } from "@/lib/auth/roles";
+import { enforcePage } from "@/lib/auth/guard";
 import { getTenantId, listImportCases } from "@/lib/import-cases/queries";
 import { ImportCasesTable } from "./ImportCasesTable";
 
 export const dynamic = "force-dynamic";
 
 export default async function ImportCasesPage() {
-  const session = await getSessionUserProfile();
-  if (isClientRole(session?.profile?.role)) {
-    redirect("/dashboard/my-shipments");
-  }
-  if (!isStaffRole(session?.profile?.role)) {
-    redirect("/dashboard");
-  }
+  const gate = await enforcePage("import_cases.view", {
+    clientTo: "/dashboard/my-shipments",
+  });
+  if (!gate.ok) return <AccessDenied />;
 
   const tenantId = getTenantId();
   let items: Awaited<ReturnType<typeof listImportCases>>["items"] = [];

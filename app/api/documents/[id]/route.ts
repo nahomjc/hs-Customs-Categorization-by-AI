@@ -1,3 +1,4 @@
+import { permissionDeniedResponse } from "@/lib/auth/guard";
 import { db } from "@/db";
 import { documents } from "@/db/schema";
 import { removeObject } from "@/lib/storage/r2";
@@ -7,6 +8,8 @@ export async function DELETE(
   _req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const denied = await permissionDeniedResponse("upload.edit");
+  if (denied) return denied;
   const { id } = await params;
 
   const [doc] = await db

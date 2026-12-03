@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth/require-admin";
+import { requirePermission } from "@/lib/auth/guard";
 import { DEFAULT_TENANT_ID } from "@/lib/auth/constants";
 import { listDecisionMemory } from "@/lib/hs-decision-memory/admin";
 
 export const runtime = "nodejs";
 
 export async function GET(req: Request) {
-  const admin = await requireAdmin();
+  const admin = await requirePermission("decisions.view");
   if (!admin.ok) {
     return NextResponse.json({ error: admin.error }, { status: admin.status });
   }

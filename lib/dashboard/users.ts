@@ -26,6 +26,8 @@ export type UserListItem = {
   fullName: string | null;
   avatarUrl: string | null;
   role: string;
+  accessRoleId?: string | null;
+  accessRoleName?: string | null;
   status: string;
   tenantId: string;
   createdAt: Date | null;

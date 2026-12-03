@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionUserProfile } from "@/lib/auth/require-admin";
-import { isStaffRole } from "@/lib/auth/roles";
 import { getAuthUser } from "@/lib/auth/session";
+import { permissionDeniedResponse } from "@/lib/auth/guard";
 import {
   unauthorizedResponse,
   validationErrorResponse,
@@ -16,10 +15,8 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
   const user = await getAuthUser();
   if (!user?.id) return unauthorizedResponse();
 
-  const session = await getSessionUserProfile();
-  if (!isStaffRole(session?.profile?.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const denied = await permissionDeniedResponse("import_cases.edit");
+  if (denied) return denied;
 
   const { caseId } = await params;
   let body: unknown;

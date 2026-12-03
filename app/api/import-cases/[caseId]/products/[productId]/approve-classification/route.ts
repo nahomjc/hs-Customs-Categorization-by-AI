@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth/session";
+import { permissionDeniedResponse } from "@/lib/auth/guard";
 import {
   notFoundResponse,
   unauthorizedResponse,
@@ -17,6 +18,9 @@ type RouteParams = {
 export async function POST(request: NextRequest, { params }: RouteParams) {
   const user = await getAuthUser();
   if (!user?.id) return unauthorizedResponse();
+
+  const denied = await permissionDeniedResponse("classification.approve");
+  if (denied) return denied;
 
   const { caseId, productId } = await params;
   const tenantId = getTenantId();

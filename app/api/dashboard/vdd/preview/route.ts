@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { vddCustomFields } from "@/db/schema";
-import { requireAdmin } from "@/lib/auth/require-admin";
+import { requirePermission } from "@/lib/auth/guard";
 import { DEFAULT_TENANT_ID } from "@/lib/auth/constants";
 import { validationErrorResponse } from "@/lib/import-cases/api-helpers";
 import { parseVddSource, detectVddSourceKind, vddFileAcceptMessage } from "@/lib/vdd/parse-source";
@@ -62,7 +62,7 @@ function parseCustomFieldMappings(
 }
 
 export async function POST(req: Request) {
-  const admin = await requireAdmin();
+  const admin = await requirePermission("vdd.edit");
   if (!admin.ok) {
     return NextResponse.json({ error: admin.error }, { status: admin.status });
   }

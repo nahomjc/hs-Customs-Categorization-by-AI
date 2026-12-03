@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { permissionDeniedResponse } from "@/lib/auth/guard";
+import type { PermissionKey } from "@/lib/auth/permission-catalog";
 import { getAuthUser } from "@/lib/auth/session";
-import { getSessionUserProfile } from "@/lib/auth/require-admin";
-import { isStaffRole } from "@/lib/auth/roles";
 import {
   notFoundResponse,
   unauthorizedResponse,
@@ -55,15 +55,14 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === "object" && !Array.isArray(v);
 }
 
-async function authorize(params: RouteParams["params"]) {
+async function authorize(
+  params: RouteParams["params"],
+  permission: PermissionKey,
+) {
   const user = await getAuthUser();
   if (!user?.id) return { error: unauthorizedResponse() } as const;
-  const session = await getSessionUserProfile();
-  if (!isStaffRole(session?.profile?.role)) {
-    return {
-      error: NextResponse.json({ error: "Forbidden" }, { status: 403 }),
-    } as const;
-  }
+  const denied = await permissionDeniedResponse(permission);
+  if (denied) return { error: denied } as const;
   const { caseId, documentId } = await params;
   const tenantId = getTenantId();
   const importCase = await getImportCaseById(caseId, tenantId);
@@ -82,7 +81,7 @@ function spreadsheetKind(document: { documentType: string; originalFileName: str
 
 /** GET: preview rows + suggested mapping for the "Map columns" dialog. */
 export async function GET(request: NextRequest, { params }: RouteParams) {
-  const auth = await authorize(params);
+  const auth = await authorize(params, "import_cases.view");
   if ("error" in auth) return auth.error;
   const { document, tenantId } = auth;
 
@@ -190,7 +189,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 
 /** POST: apply a confirmed mapping (or AI extraction) and import the lines. */
 export async function POST(request: NextRequest, { params }: RouteParams) {
-  const auth = await authorize(params);
+  const auth = await authorize(params, "import_cases.edit");
   if ("error" in auth) return auth.error;
   const { document, caseId, documentId, tenantId, user } = auth;
 

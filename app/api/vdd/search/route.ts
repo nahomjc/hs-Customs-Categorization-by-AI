@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { importProducts } from "@/db/schema";
 import { getAuthUser } from "@/lib/auth/session";
+import { permissionDeniedResponse } from "@/lib/auth/guard";
 import {
   unauthorizedResponse,
   validationErrorResponse,
@@ -42,6 +43,9 @@ const searchBodySchema = z.object({
 export async function POST(request: NextRequest) {
   const user = await getAuthUser();
   if (!user?.id) return unauthorizedResponse();
+
+  const denied = await permissionDeniedResponse(["price_risk.view", "vdd.view"]);
+  if (denied) return denied;
 
   const tenantId = getTenantId();
   let body: unknown;

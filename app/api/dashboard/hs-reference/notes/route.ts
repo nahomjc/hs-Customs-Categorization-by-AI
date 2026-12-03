@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdmin, requireAdminOrAssessor } from "@/lib/auth/require-admin";
+import { requireAnyPermission, requirePermission } from "@/lib/auth/guard";
 import {
   ChapterNotesForbiddenError,
   ChapterNotesNotFoundError,
@@ -16,11 +16,11 @@ export const dynamic = "force-dynamic";
 
 /** GET /notes -> chapter summaries; GET /notes?chapter=04 -> full notes. */
 export async function GET(req: Request) {
-  const auth = await requireAdminOrAssessor();
+  const auth = await requireAnyPermission(["hs_reference.view", "hs_search.view"]);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
-  const canEdit = auth.session.profile?.role === "admin";
+  const canEdit = auth.access.can("hs_reference.edit");
 
   try {
     const chapterParam = new URL(req.url).searchParams.get("chapter");
@@ -55,7 +55,7 @@ export async function GET(req: Request) {
 
 /** Admin only: update chapter notes (and optionally the section notes). */
 export async function PATCH(req: Request) {
-  const admin = await requireAdmin();
+  const admin = await requirePermission("hs_reference.edit");
   if (!admin.ok) {
     return NextResponse.json({ error: admin.error }, { status: admin.status });
   }
@@ -77,7 +77,11 @@ export async function PATCH(req: Request) {
 
   try {
     const note = await updateChapterNotes(
-      { id: admin.session.authUser.id, role: admin.session.profile?.role ?? "" },
+      {
+        id: admin.session.authUser.id,
+        role: admin.session.profile?.role ?? "",
+        permitted: true,
+      },
       parsed.data,
     );
     return NextResponse.json({ note });

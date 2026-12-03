@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth/require-admin";
+import { requirePermission } from "@/lib/auth/guard";
 import { DEFAULT_TENANT_ID } from "@/lib/auth/constants";
 import { deleteDecisionMemory } from "@/lib/hs-decision-memory/admin";
 
@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 type RouteParams = { params: Promise<{ id: string }> };
 
 export async function DELETE(_req: Request, { params }: RouteParams) {
-  const admin = await requireAdmin();
+  const admin = await requirePermission("decisions.edit");
   if (!admin.ok) {
     return NextResponse.json({ error: admin.error }, { status: admin.status });
   }

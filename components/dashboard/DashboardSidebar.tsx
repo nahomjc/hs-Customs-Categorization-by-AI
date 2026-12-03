@@ -161,6 +161,15 @@ const icons = {
       />
     </NavIcon>
   ),
+  roles: (
+    <NavIcon>
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M9 12.5 11 15l4-5M8 21h8a2 2 0 0 0 2-2V9.4a2 2 0 0 0-.6-1.4L14 4.6A2 2 0 0 0 12.6 4H8a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"
+      />
+    </NavIcon>
+  ),
   demoRequests: (
     <NavIcon>
       <path
@@ -309,6 +318,13 @@ export const settingsLink: NavLink = {
   icon: icons.settings,
 };
 
+export const rolesNavLink: NavLink = {
+  href: "/dashboard/roles",
+  label: "Roles",
+  exact: false,
+  icon: icons.roles,
+};
+
 export type NavGroup = {
   id: string;
   label: string;
@@ -322,7 +338,63 @@ export type DashboardNavOptions = {
   canViewUsers?: boolean;
   /** Personal shipment inbox (client + admin recipients) — never under Management. */
   showNotifications?: boolean;
+  /**
+   * When set, links follow these permission keys instead of the boolean flags.
+   * Omitted by older callers so the admin / assessor / client flags still work.
+   */
+  permissions?: readonly string[];
 };
+
+function groupsFromPermissions(permissions: readonly string[]): NavGroup[] {
+  const allow = (key: string) => permissions.includes(key);
+  const groups: NavGroup[] = [];
+
+  const overview: NavLink[] = [];
+  if (allow("dashboard.view")) overview.push(mainNavLinks[0]);
+  if (allow("notifications.view")) overview.push(notificationsNavLink);
+  if (overview.length > 0) {
+    groups.push({ id: "overview", label: "Overview", links: overview });
+  }
+
+  const workflow: NavLink[] = [];
+  if (allow("import_cases.view")) workflow.push(mainNavLinks[1]);
+  if (allow("upload.edit")) workflow.push(mainNavLinks[3]);
+  if (allow("history.view")) workflow.push(mainNavLinks[4]);
+  if (workflow.length > 0) {
+    groups.push({
+      id: "workflow",
+      label: "Classification workflow",
+      links: workflow,
+    });
+  }
+
+  const insights: NavLink[] = [];
+  if (allow("analytics.view")) insights.push(mainNavLinks[2]);
+  if (allow("accuracy.view")) insights.push(accuracyNavLink);
+  if (insights.length > 0) {
+    groups.push({ id: "insights", label: "Insights", links: insights });
+  }
+
+  const tools: NavLink[] = [];
+  if (allow("hs_search.view")) tools.push(hsCodeSearchNavLink);
+  if (tools.length > 0) {
+    groups.push({ id: "tools", label: "Reference & tools", links: tools });
+  }
+
+  const management: NavLink[] = [];
+  if (allow("users.view")) management.push(usersNavLink);
+  if (allow("suppliers.view")) management.push(suppliersNavLink);
+  if (allow("demo_requests.view")) management.push(demoRequestsNavLink);
+  if (allow("hs_reference.view")) management.push(adminNavLink);
+  if (allow("vdd.view")) management.push(vddNavLink);
+  if (allow("decisions.view")) management.push(decisionsNavLink);
+  if (allow("roles.manage")) management.push(rolesNavLink);
+  if (management.length > 0) {
+    groups.push({ id: "management", label: "Management", links: management });
+  }
+
+  return groups;
+}
 
 export function getDashboardNavGroups(
   options: DashboardNavOptions,
@@ -335,6 +407,10 @@ export function getDashboardNavGroups(
         links: clientNavLinks,
       },
     ];
+  }
+
+  if (options.permissions) {
+    return groupsFromPermissions(options.permissions);
   }
 
   const workflowLinks: NavLink[] = [mainNavLinks[1]];
@@ -413,12 +489,14 @@ export function DashboardSidebar({
   isClient = false,
   canViewUsers = false,
   showNotifications = false,
+  permissions,
 }: {
   isAdmin?: boolean;
   isAssessor?: boolean;
   isClient?: boolean;
   canViewUsers?: boolean;
   showNotifications?: boolean;
+  permissions?: readonly string[];
 }) {
   const pathname = usePathname();
   const groups = getDashboardNavGroups({
@@ -427,6 +505,7 @@ export function DashboardSidebar({
     isClient,
     canViewUsers,
     showNotifications,
+    permissions,
   });
 
   return (
@@ -522,12 +601,14 @@ export function DashboardMobileNav({
   isClient = false,
   canViewUsers = false,
   showNotifications = false,
+  permissions,
 }: {
   isAdmin?: boolean;
   isAssessor?: boolean;
   isClient?: boolean;
   canViewUsers?: boolean;
   showNotifications?: boolean;
+  permissions?: readonly string[];
 }) {
   const pathname = usePathname();
   const links = getDashboardNavLinks({
@@ -536,6 +617,7 @@ export function DashboardMobileNav({
     isClient,
     canViewUsers,
     showNotifications,
+    permissions,
   });
 
   return (

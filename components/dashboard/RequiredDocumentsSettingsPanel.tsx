@@ -26,7 +26,11 @@ function draftFrom(rule: DocumentRuleInput): DraftRule {
   return { ...rule, localId: crypto.randomUUID() };
 }
 
-export function RequiredDocumentsSettingsPanel() {
+export function RequiredDocumentsSettingsPanel({
+  readOnly = false,
+}: {
+  readOnly?: boolean;
+}) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [storageAvailable, setStorageAvailable] = useState(true);
@@ -70,6 +74,7 @@ export function RequiredDocumentsSettingsPanel() {
   }
 
   async function save() {
+    if (readOnly) return;
     setSaving(true);
     try {
       const res = await fetch("/api/dashboard/required-documents", {
@@ -200,7 +205,7 @@ export function RequiredDocumentsSettingsPanel() {
       </DashCard>
 
       <div className="flex justify-end">
-        <DashButton onClick={() => void save()} disabled={saving || !storageAvailable}>
+        <DashButton onClick={() => void save()} disabled={readOnly || saving || !storageAvailable}>
           {saving ? "Saving…" : "Save documents"}
         </DashButton>
       </div>

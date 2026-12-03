@@ -265,7 +265,7 @@ export function DocumentView(props: {
     try {
       for (;;) {
         const r = await runClassificationBatch(documentId);
-        if (r.error) {
+        if ("error" in r) {
           setError(r.error);
           setStatus("failed");
           return;
@@ -312,7 +312,7 @@ export function DocumentView(props: {
       try {
         const r = await startProcessingDocument(documentId);
         if (cancelled) return;
-        if (r.error) {
+        if ("error" in r) {
           setError(r.error);
           setStatus("failed");
           return;

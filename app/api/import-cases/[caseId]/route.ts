@@ -2,11 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { importCases, users } from "@/db/schema";
-import { getSessionUserProfile } from "@/lib/auth/require-admin";
+import { loadAccessContext } from "@/lib/auth/access-context";
+import { permissionDeniedResponse } from "@/lib/auth/guard";
 import {
-  isClientRole,
   isImportCaseRecipientRole,
-  isStaffRole,
 } from "@/lib/auth/roles";
 import { getAuthUser } from "@/lib/auth/session";
 import {
@@ -29,14 +28,13 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
   const user = await getAuthUser();
   if (!user?.id) return unauthorizedResponse();
 
-  const session = await getSessionUserProfile();
-  const role = session?.profile?.role ?? "user";
+  const access = await loadAccessContext();
   const { caseId } = await params;
   const tenantId = getTenantId();
   const importCase = await getImportCaseById(caseId, tenantId);
   if (!importCase) return notFoundResponse("Import case not found");
 
-  if (isClientRole(role)) {
+  if (access.isClientPortal) {
     if (importCase.clientUserId !== user.id) {
       return notFoundResponse("Import case not found");
     }
@@ -52,9 +50,8 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
     });
   }
 
-  if (!isStaffRole(role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const denied = await permissionDeniedResponse("import_cases.view");
+  if (denied) return denied;
 
   return NextResponse.json(importCase);
 }
@@ -63,10 +60,8 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
   const user = await getAuthUser();
   if (!user?.id) return unauthorizedResponse();
 
-  const session = await getSessionUserProfile();
-  if (!isStaffRole(session?.profile?.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const denied = await permissionDeniedResponse("import_cases.edit");
+  if (denied) return denied;
 
   const { caseId } = await params;
   const tenantId = getTenantId();

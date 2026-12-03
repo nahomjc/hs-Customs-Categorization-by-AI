@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth/session";
+import { permissionDeniedResponse } from "@/lib/auth/guard";
 import {
   notFoundResponse,
   unauthorizedResponse,
@@ -52,6 +53,9 @@ function parseSequences(value: unknown): number[] | null {
 export async function POST(request: NextRequest, { params }: RouteParams) {
   const user = await getAuthUser();
   if (!user?.id) return unauthorizedResponse();
+
+  const denied = await permissionDeniedResponse("classification.edit");
+  if (denied) return denied;
 
   const { caseId } = await params;
   const tenantId = getTenantId();

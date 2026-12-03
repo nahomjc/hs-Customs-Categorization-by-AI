@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { getSessionUserProfile, requireAdmin } from "@/lib/auth/require-admin";
-import { isStaffRole } from "@/lib/auth/roles";
+import { permissionDeniedResponse, requirePermission } from "@/lib/auth/guard";
 import { getAuthUser } from "@/lib/auth/session";
 import {
   unauthorizedResponse,
@@ -29,7 +28,7 @@ const listQuerySchema = z.object({
 });
 
 export async function GET(request: NextRequest) {
-  const admin = await requireAdmin();
+  const admin = await requirePermission("suppliers.view");
   if (!admin.ok) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -55,10 +54,8 @@ export async function POST(request: NextRequest) {
   const user = await getAuthUser();
   if (!user?.id) return unauthorizedResponse();
 
-  const session = await getSessionUserProfile();
-  if (!isStaffRole(session?.profile?.role)) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const denied = await permissionDeniedResponse(["suppliers.edit", "import_cases.edit"]);
+  if (denied) return denied;
 
   let body: unknown;
   try {

@@ -6,6 +6,7 @@ import { auth } from "@/lib/auth/better-auth";
 import { getAppOrigin } from "@/lib/auth/redirect-origin";
 import { setMustChangePassword } from "@/lib/auth/password-policy";
 import { getSessionUserProfile } from "@/lib/auth/require-admin";
+import { assignSeededRoleForLegacy, assignStoredUserRole } from "@/lib/auth/access-roles-store";
 import { syncAuthUserRole } from "@/lib/auth/sync-auth-role";
 import { inviteUserEmail } from "@/lib/emails/templates/invite-user";
 import { sendViaBrevo } from "@/lib/emails/send-via-brevo";
@@ -22,6 +23,7 @@ export type InviteUserInput = {
   phone: string;
   tenantId?: string;
   role?: string;
+  accessRoleId?: string | null;
   emailVerified?: boolean;
   phoneVerified?: boolean;
 };
@@ -146,6 +148,24 @@ export async function inviteDashboardUser(
     emailVerified: Boolean(input.emailVerified),
     phoneVerified: Boolean(input.phoneVerified),
   });
+
+  if (input.accessRoleId && session?.authUser?.id) {
+    const assigned = await assignStoredUserRole({
+      actorUserId: session.authUser.id,
+      tenantId,
+      targetUserId: userId,
+      accessRoleId: input.accessRoleId,
+    });
+    if (!assigned.ok && assigned.status !== 503) {
+      throw new Error(assigned.error);
+    }
+  } else {
+    await assignSeededRoleForLegacy({
+      userId,
+      tenantId,
+      legacyRole: input.role ?? "user",
+    });
+  }
 
   await setMustChangePassword(userId);
 

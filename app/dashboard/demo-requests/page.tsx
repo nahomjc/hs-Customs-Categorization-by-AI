@@ -1,6 +1,6 @@
-import { redirect } from "next/navigation";
+import { AccessDenied } from "@/components/dashboard/AccessDenied";
 import { DemoRequestsTable } from "@/components/dashboard/DemoRequestsTable";
-import { requireAdmin } from "@/lib/auth/require-admin";
+import { enforcePage } from "@/lib/auth/guard";
 import {
   countNewDemoRequests,
   listDemoRequests,
@@ -9,10 +9,8 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function DemoRequestsPage() {
-  const admin = await requireAdmin();
-  if (!admin.ok) {
-    redirect("/dashboard");
-  }
+  const gate = await enforcePage("demo_requests.view");
+  if (!gate.ok) return <AccessDenied />;
 
   let items: Awaited<ReturnType<typeof listDemoRequests>>["items"] = [];
   let total = 0;

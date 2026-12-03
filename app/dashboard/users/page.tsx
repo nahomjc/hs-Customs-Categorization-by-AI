@@ -1,7 +1,8 @@
-import { redirect } from "next/navigation";
+import { AccessDenied } from "@/components/dashboard/AccessDenied";
 import { UsersTable } from "@/components/dashboard/UsersTable";
-import { canManageUsers } from "@/lib/auth/permissions";
-import { getSessionUserProfile, requireAdminOrAssessor } from "@/lib/auth/require-admin";
+import { listStoredRoles, lookupAccessRoleNames } from "@/lib/auth/access-roles-store";
+import { assignableRoleOptions } from "@/lib/auth/assignable-roles";
+import { enforcePage } from "@/lib/auth/guard";
 import {
   listDashboardUsers,
   parseUsersListSearchParams,
@@ -22,26 +23,31 @@ type PageProps = {
 };
 
 export default async function UsersPage({ searchParams }: PageProps) {
-  const access = await requireAdminOrAssessor();
-  if (!access.ok) {
-    redirect("/dashboard");
-  }
+  const gate = await enforcePage("users.view");
+  if (!gate.ok) return <AccessDenied />;
 
   const raw = await searchParams;
   const filters = parseUsersListSearchParams(raw);
-
-  const [result, session] = await Promise.all([
-    listDashboardUsers(filters),
-    getSessionUserProfile(),
-  ]);
-
-  const canManageRoles = canManageUsers(session?.profile?.role);
+  const result = await listDashboardUsers(filters);
+  const names = await lookupAccessRoleNames(result.items.map((item) => item.id));
+  const listed = gate.access.tenantId
+    ? await listStoredRoles(gate.access.tenantId)
+    : { ready: false as const };
+  const roleOptions = assignableRoleOptions(listed.ready ? listed.roles : null);
 
   return (
     <UsersTable
-      result={result}
+      result={{
+        ...result,
+        items: result.items.map((item) => ({
+          ...item,
+          accessRoleId: names?.get(item.id)?.accessRoleId ?? null,
+          accessRoleName: names?.get(item.id)?.accessRoleName ?? null,
+        })),
+      }}
       filters={filters}
-      canManageRoles={canManageRoles}
+      canManageRoles={gate.access.can("users.manage")}
+      roleOptions={roleOptions}
     />
   );
 }

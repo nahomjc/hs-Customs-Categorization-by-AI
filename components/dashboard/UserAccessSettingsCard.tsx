@@ -9,10 +9,13 @@ import {
   DashCardHeader,
 } from "@/components/dashboard/ui";
 import {
+  isAccessRoleId,
+  type AssignableRoleOption,
+} from "@/lib/auth/assignable-roles";
+import {
   USER_ROLE_LABELS,
   USER_ROLES,
   isUserRole,
-  type UserRole,
 } from "@/lib/auth/roles";
 
 const selectClass =
@@ -25,6 +28,8 @@ type UserAccessSettingsCardProps = {
   phoneVerified: boolean;
   canEdit: boolean;
   viewerRole?: string | null;
+  roleOptions?: AssignableRoleOption[];
+  selectedRoleId?: string;
 };
 
 export function UserAccessSettingsCard({
@@ -34,10 +39,19 @@ export function UserAccessSettingsCard({
   phoneVerified: initialPhone,
   canEdit,
   viewerRole = null,
+  roleOptions,
+  selectedRoleId,
 }: UserAccessSettingsCardProps) {
   const router = useRouter();
-  const roleValue = isUserRole(initialRole) ? initialRole : "user";
-  const [role, setRole] = useState<UserRole>(roleValue);
+  const options =
+    roleOptions ??
+    USER_ROLES.map((item) => ({
+      id: item,
+      label: USER_ROLE_LABELS[item],
+      systemKey: item,
+    }));
+  const roleValue = selectedRoleId ?? (isUserRole(initialRole) ? initialRole : "user");
+  const [role, setRole] = useState(roleValue);
   const [emailVerified, setEmailVerified] = useState(initialEmail);
   const [phoneVerified, setPhoneVerified] = useState(initialPhone);
   const [saving, setSaving] = useState(false);
@@ -50,9 +64,9 @@ export function UserAccessSettingsCard({
     [role, roleValue, emailVerified, initialEmail, phoneVerified, initialPhone],
   );
 
-  const roleLabel = isUserRole(initialRole)
-    ? USER_ROLE_LABELS[initialRole]
-    : initialRole;
+  const roleLabel =
+    options.find((option) => option.id === roleValue)?.label ??
+    (isUserRole(initialRole) ? USER_ROLE_LABELS[initialRole] : initialRole);
 
   async function handleSave() {
     if (!canEdit || !dirty) return;
@@ -60,10 +74,13 @@ export function UserAccessSettingsCard({
 
     try {
       if (role !== roleValue) {
+        const body = isAccessRoleId(role)
+          ? { accessRoleId: role }
+          : { role };
         const res = await fetch(`/api/dashboard/users/${userId}/role`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ role }),
+          body: JSON.stringify(body),
         });
         const data = (await res.json()) as { error?: string };
         if (!res.ok) {
@@ -115,20 +132,19 @@ export function UserAccessSettingsCard({
                 value={role}
                 disabled={saving}
                 onChange={(e) => {
-                  const next = e.target.value;
-                  if (isUserRole(next)) setRole(next);
+                  setRole(e.target.value);
                 }}
                 className={selectClass}
                 aria-label="User role"
               >
-                {USER_ROLES.map((r) => (
-                  <option key={r} value={r}>
-                    {USER_ROLE_LABELS[r]}
+                {options.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
                   </option>
                 ))}
               </select>
               <p className="mt-2 text-xs text-gray-500">
-                Admin, Assessor, User, or Client.
+                This sets what the person can open in the dashboard.
               </p>
             </div>
 
