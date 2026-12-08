@@ -788,7 +788,117 @@ body {
 	box-shadow: 0 0 10px color-mix(in srgb, var(--intro-blue) 35%, transparent);
 }
 
+.intro-loader__title-wrap {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: clamp(4.25rem, 14vw, 5.5rem);
+	width: min(100%, 24rem);
+	margin-inline: auto;
+}
+
+/* Elliptical flight path around IMPACT — offset-path keeps nose on tangent */
+.intro-loader__flight {
+	--flight-rx: min(42vw, 10.5rem);
+	--flight-ry: min(14vw, 3.35rem);
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+
+.intro-loader__flight-track {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: calc(var(--flight-rx) * 2);
+	height: calc(var(--flight-ry) * 2);
+	transform: translate(-50%, -50%);
+	border-radius: 50%;
+	border: 1px dashed color-mix(in srgb, var(--intro-blue) 20%, transparent);
+	opacity: 0.35;
+	mask-image: linear-gradient(
+		90deg,
+		transparent 0%,
+		black 12%,
+		black 88%,
+		transparent 100%
+	);
+}
+
+.intro-loader__flight-track--glow {
+	border: none;
+	opacity: 1;
+	background: radial-gradient(
+		ellipse closest-side,
+		color-mix(in srgb, var(--intro-blue) 6%, transparent) 0%,
+		transparent 72%
+	);
+	mask-image: none;
+}
+
+.intro-loader__flight-plane {
+	position: absolute;
+	width: 1.65rem;
+	height: 1.65rem;
+	offset-path: ellipse(
+		var(--flight-rx) var(--flight-ry) at 50% 50%
+	);
+	offset-anchor: center;
+	offset-rotate: auto;
+	animation: intro-flight-loop 14s linear infinite;
+	opacity: 0.92;
+}
+
+.intro-loader__flight-plane--alt {
+	opacity: 0.68;
+}
+
+.intro-loader__flight-plane--alt .intro-loader__flight-plane-icon {
+	transform: scale(0.86);
+	transform-origin: center;
+}
+
+.intro-loader__flight-plane-icon {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+.intro-loader__flight-wake {
+	position: absolute;
+	right: 72%;
+	top: 50%;
+	width: 1.35rem;
+	height: 2px;
+	transform: translateY(-50%);
+	border-radius: 999px;
+	background: linear-gradient(
+		90deg,
+		transparent,
+		color-mix(in srgb, var(--intro-blue) 35%, transparent)
+	);
+	opacity: 0.65;
+}
+
+@keyframes intro-flight-loop {
+	from {
+		offset-distance: 0%;
+	}
+	to {
+		offset-distance: 100%;
+	}
+}
+
+@supports not (offset-path: ellipse(1px 1px at 50% 50%)) {
+	.intro-loader__flight-plane {
+		display: none;
+	}
+}
+
 .intro-loader__title {
+	position: relative;
+	z-index: 2;
 	display: flex;
 	gap: 0.12em;
 	margin: 0;

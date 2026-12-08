@@ -2,6 +2,7 @@
 
 import { motion } from "framer-motion";
 import type { CSSProperties } from "react";
+import { IntroLoaderOrbitalPlanes } from "./IntroLoaderOrbitalPlanes";
 
 const easeOut = [0.22, 1, 0.36, 1] as const;
 const TITLE = "IMPACT";
@@ -37,23 +38,26 @@ export function IntroLoaderBrand({
         transition={{ duration: 0.55, delay: 0.2, ease: easeOut }}
       />
 
-      <h1 className="intro-loader__title" aria-label="Impact">
-        {TITLE_LETTERS.map(({ id, char, position }) => (
-          <span
-            key={id}
-            className={`intro-loader__letter${
-              !reducedMotion ? " intro-loader__letter--enter" : ""
-            }${exiting ? " intro-loader__letter--exit" : ""}`}
-            style={
-              {
-                "--letter-i": position,
-              } as CSSProperties
-            }
-          >
-            {char}
-          </span>
-        ))}
-      </h1>
+      <div className="intro-loader__title-wrap">
+        {motionOn ? <IntroLoaderOrbitalPlanes /> : null}
+        <h1 className="intro-loader__title" aria-label="Impact">
+          {TITLE_LETTERS.map(({ id, char, position }) => (
+            <span
+              key={id}
+              className={`intro-loader__letter${
+                !reducedMotion ? " intro-loader__letter--enter" : ""
+              }${exiting ? " intro-loader__letter--exit" : ""}`}
+              style={
+                {
+                  "--letter-i": position,
+                } as CSSProperties
+              }
+            >
+              {char}
+            </span>
+          ))}
+        </h1>
+      </div>
 
       <motion.p
         className="intro-loader__subtitle"
