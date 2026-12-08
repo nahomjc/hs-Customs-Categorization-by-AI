@@ -265,6 +265,7 @@ export function ChecksTab({
             </button>
           </div>
         </DashCard>
+        <div className="flex flex-col gap-4">
         {searchField}
         {closed.length > 0 ? listTabs : null}
         {closed.length > 0 ? (
@@ -279,11 +280,12 @@ export function ChecksTab({
             onSelect={setSelectedCheck}
           />
         ) : null}
+        {noTabMatches ? emptySearchCard() : null}
+        </div>
         <CheckDetailDrawer
           check={selectedCheck}
           onOpenChange={(open) => !open && setSelectedCheck(null)}
         />
-        {noTabMatches ? emptySearchCard() : null}
       </div>
     );
   }
@@ -348,22 +350,24 @@ export function ChecksTab({
         busy={revalidating || bulk.loading}
         label={revalidating ? "Re-validating checks…" : "Updating checks…"}
       >
-        {searchField}
-        {listTabs}
-        {noTabMatches ? (
-          emptySearchCard()
-        ) : (
-          <CheckList
-            checks={tabChecks}
-            muted={listTab === "resolved"}
-            emptyLabel={
-              listTab === "warnings"
-                ? "No open warnings or errors."
-                : "No resolved or ignored checks."
-            }
-            onSelect={setSelectedCheck}
-          />
-        )}
+        <div className="flex flex-col gap-4">
+          {searchField}
+          {listTabs}
+          {noTabMatches ? (
+            emptySearchCard()
+          ) : (
+            <CheckList
+              checks={tabChecks}
+              muted={listTab === "resolved"}
+              emptyLabel={
+                listTab === "warnings"
+                  ? "No open warnings or errors."
+                  : "No resolved or ignored checks."
+              }
+              onSelect={setSelectedCheck}
+            />
+          )}
+        </div>
       </DashTableBusy>
 
       <CheckDetailDrawer
