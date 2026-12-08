@@ -214,6 +214,8 @@ export function ImportCaseWizard({
   >(null);
   const [discardJobOpen, setDiscardJobOpen] = useState(false);
   const pendingNavRef = useRef<(() => void) | null>(null);
+  /** While set, URL sync must not overwrite optimistic step (router.replace is async). */
+  const navigatingToStepRef = useRef<WizardStepId | null>(null);
 
   const bindStepJobGuard = useCallback((step: WizardStepId) => {
     return (guard: WorkflowJobGuardPayload | null) => {
@@ -239,13 +241,21 @@ export function ImportCaseWizard({
   const [checksState, setChecksState] = useState(checks);
   useSyncServerProp(checks, setChecksState);
 
-  // Open on the furthest incomplete step when URL has no valid ?step=
+  // Default ?step= when missing/invalid. Honor explicit URLs; do not fight in-flight goToStep().
   useEffect(() => {
-    if (stepParam && isWizardStepId(stepParam) && stepUnlocked(stepParam)) {
+    if (navigatingToStepRef.current !== null) {
+      if (stepParam === navigatingToStepRef.current) {
+        navigatingToStepRef.current = null;
+      }
+      return;
+    }
+
+    if (stepParam && isWizardStepId(stepParam)) {
       setCurrentStep(stepParam);
       setVisitedSteps((prev) => new Set(prev).add(stepParam));
       return;
     }
+
     setCurrentStep(progressStep);
     setVisitedSteps((prev) => new Set(prev).add(progressStep));
     const params = new URLSearchParams(searchParams.toString());
@@ -253,7 +263,7 @@ export function ImportCaseWizard({
       params.set("step", progressStep);
       router.replace(`?${params.toString()}`, { scroll: false });
     }
-  }, [stepParam, progressStep, router, searchParams, stepUnlocked]);
+  }, [stepParam, progressStep, router, searchParams]);
 
   const currentIndex = getWizardStepIndex(currentStep);
   const activeSteps = ACTIVE_WIZARD_STEPS;
@@ -295,6 +305,7 @@ export function ImportCaseWizard({
   const applyGoToStep = useCallback(
     (stepId: WizardStepId, options?: { bypassUnlock?: boolean }) => {
       if (!options?.bypassUnlock && !stepUnlocked(stepId)) return;
+      navigatingToStepRef.current = stepId;
       setCurrentStep(stepId);
       setVisitedSteps((prev) => new Set(prev).add(stepId));
       const params = new URLSearchParams(searchParams.toString());

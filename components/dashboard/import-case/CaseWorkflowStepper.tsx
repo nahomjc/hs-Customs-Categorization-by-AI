@@ -25,7 +25,7 @@ const focusRing =
 function CheckGlyph() {
   return (
     <svg
-      className="h-4 w-4"
+      className="h-6 w-6"
       fill="none"
       stroke="currentColor"
       viewBox="0 0 24 24"
@@ -45,7 +45,7 @@ function CheckGlyph() {
 function LockGlyph() {
   return (
     <svg
-      className="h-3.5 w-3.5"
+      className="h-4 w-4"
       fill="none"
       stroke="currentColor"
       viewBox="0 0 24 24"
@@ -119,7 +119,7 @@ function StepDot({
   return (
     <span
       aria-hidden="true"
-      className={`relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${tone} ${motion} ${hover}`}
+      className={`relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold tabular-nums ${tone} ${motion} ${hover}`}
     >
       {status === "complete" ? (
         <CheckGlyph />
@@ -239,7 +239,7 @@ export function CaseWorkflowStepper({
                   }
                   className={stepButtonClass(step.status, locked, "horizontal")}
                 >
-                  <div className="relative flex h-9 w-full items-center justify-center">
+                  <div className="relative flex h-11 w-full items-center justify-center">
                     {!isLast ? (
                       <span
                         aria-hidden="true"

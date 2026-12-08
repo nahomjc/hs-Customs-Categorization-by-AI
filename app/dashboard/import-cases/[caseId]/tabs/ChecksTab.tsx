@@ -9,6 +9,13 @@ import {
   StatusBadge,
   dashInputClass,
 } from "@/components/dashboard/ui";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import type { DocumentCheckRow } from "@/db/schema/documentChecks";
 import { useBulkReview } from "@/lib/import-cases/use-bulk-review";
 import { useSyncServerProp } from "@/lib/import-cases/use-sync-server-prop";
@@ -18,6 +25,11 @@ type ChecksTabProps = {
   checks: DocumentCheckRow[];
   onChecksChange?: (checks: DocumentCheckRow[]) => void;
 };
+
+type ChecksListTab = "warnings" | "resolved";
+
+const DRAWER_PANEL_CLASS =
+  "!fixed !inset-y-0 !right-0 !left-auto !top-0 !flex !h-full !max-h-none !w-full !max-w-lg !translate-x-0 !translate-y-0 !flex-col !gap-0 !rounded-none !border-y-0 !border-l !border-r-0 !border-slate-200 !bg-white !p-0 !shadow-none sm:!max-w-lg";
 
 function checkSearchHaystack(check: DocumentCheckRow): string {
   return [
@@ -33,6 +45,69 @@ function checkSearchHaystack(check: DocumentCheckRow): string {
     .toLowerCase();
 }
 
+function formatCheckWhen(value: Date | string | null | undefined): string | null {
+  if (!value) return null;
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return null;
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(d);
+}
+
+function humanizeKey(key: string): string {
+  return key
+    .replace(/([A-Z])/g, " $1")
+    .replace(/_/g, " ")
+    .trim()
+    .replace(/^\w/, (c) => c.toUpperCase());
+}
+
+function formatDetailValue(value: unknown): string {
+  if (value == null) return "—";
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => formatDetailValue(item)).join(", ");
+  }
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return String(value);
+  }
+}
+
+function CheckDetailsBlock({ details }: { details: unknown }) {
+  if (details == null) return null;
+  if (typeof details === "object" && !Array.isArray(details) && details !== null) {
+    const entries = Object.entries(details as Record<string, unknown>);
+    if (entries.length === 0) return null;
+    return (
+      <dl className="space-y-3">
+        {entries.map(([key, value]) => (
+          <div key={key}>
+            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+              {humanizeKey(key)}
+            </dt>
+            <dd className="mt-1 whitespace-pre-wrap text-sm text-slate-800">
+              {formatDetailValue(value)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    );
+  }
+  return (
+    <pre className="overflow-x-auto rounded-xl bg-slate-50 p-3 text-xs text-slate-800">
+      {formatDetailValue(details)}
+    </pre>
+  );
+}
+
 export function ChecksTab({
   caseId,
   checks: initialChecks,
@@ -43,6 +118,8 @@ export function ChecksTab({
   useSyncServerProp(initialChecks, setChecks);
   const [search, setSearch] = useState("");
   const [revalidating, setRevalidating] = useState(false);
+  const [listTab, setListTab] = useState<ChecksListTab>("warnings");
+  const [selectedCheck, setSelectedCheck] = useState<DocumentCheckRow | null>(null);
 
   const refreshChecks = useCallback(
     async (options?: { silent?: boolean; skipRecompute?: boolean }) => {
@@ -64,7 +141,6 @@ export function ChecksTab({
     [caseId, onChecksChange, router],
   );
 
-  // Recompute against current invoice/packing lines whenever this step opens.
   useEffect(() => {
     void refreshChecks({ silent: true });
   }, [refreshChecks]);
@@ -77,6 +153,9 @@ export function ChecksTab({
 
   const openChecks = checks.filter((c) => c.status === "open");
   const pendingCount = openChecks.length;
+  const filteredOpen = filteredChecks.filter((c) => c.status === "open");
+  const closed = filteredChecks.filter((c) => c.status !== "open");
+
   const bulk = useBulkReview({
     caseId,
     endpoint: "checks/bulk-review",
@@ -86,11 +165,59 @@ export function ChecksTab({
     },
   });
 
-  const filteredOpen = filteredChecks.filter((c) => c.status === "open");
-  const errors = filteredOpen.filter((c) => c.severity === "error");
-  const warnings = filteredOpen.filter((c) => c.severity === "warning");
-  const infos = filteredOpen.filter((c) => c.severity === "info");
-  const closed = filteredChecks.filter((c) => c.status !== "open");
+  useEffect(() => {
+    if (!selectedCheck) return;
+    const fresh = checks.find((c) => c.id === selectedCheck.id);
+    if (fresh) setSelectedCheck(fresh);
+  }, [checks, selectedCheck]);
+
+  useEffect(() => {
+    if (listTab === "warnings" && filteredOpen.length === 0 && closed.length > 0) {
+      setListTab("resolved");
+    }
+  }, [listTab, filteredOpen.length, closed.length]);
+
+  const searchField = (
+    <div className="rounded-2xl border border-slate-200 bg-white px-5 py-3">
+      <label className="block space-y-1.5">
+        <span className="text-xs font-medium text-slate-600">Search checks</span>
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Title, message, severity, status…"
+          className={`${dashInputClass} max-w-md pl-3`}
+        />
+      </label>
+      {search.trim() ? (
+        <p className="mt-2 text-xs text-slate-500">
+          {filteredChecks.length} of {checks.length} check(s) match
+        </p>
+      ) : null}
+    </div>
+  );
+
+  const listTabs = (
+    <div className="rounded-2xl border border-slate-200 bg-white p-1.5">
+      <div className="flex flex-wrap gap-1">
+        <ChecksTabButton
+          active={listTab === "warnings"}
+          onClick={() => setListTab("warnings")}
+          label="Warnings"
+          count={filteredOpen.length}
+        />
+        <ChecksTabButton
+          active={listTab === "resolved"}
+          onClick={() => setListTab("resolved")}
+          label="Resolved / ignored"
+          count={closed.length}
+        />
+      </div>
+    </div>
+  );
+
+  const tabChecks = listTab === "warnings" ? filteredOpen : closed;
+  const noTabMatches = search.trim().length > 0 && tabChecks.length === 0;
 
   if (revalidating && checks.length === 0) {
     return (
@@ -111,8 +238,8 @@ export function ChecksTab({
         <div className="p-8 text-center text-slate-500">
           <p className="font-medium text-slate-700">No open issues</p>
           <p className="mt-2 text-sm">
-            Invoice and packing list quantities currently match. You can
-            continue to harmonized products.
+            Invoice and packing list quantities currently match. You can continue to
+            harmonized products.
           </p>
         </div>
       </DashCard>
@@ -138,54 +265,38 @@ export function ChecksTab({
             </button>
           </div>
         </DashCard>
-        <div className="rounded-2xl border border-slate-200 bg-white px-5 py-3">
-          <label className="block space-y-1.5">
-            <span className="text-xs font-medium text-slate-600">
-              Search checks
-            </span>
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Title, message, severity, status…"
-              className={`${dashInputClass} pl-3 max-w-md`}
-            />
-          </label>
-          {search.trim() ? (
-            <p className="mt-2 text-xs text-slate-500">
-              {filteredChecks.length} of {checks.length} check(s) match
-            </p>
-          ) : null}
-        </div>
+        {searchField}
+        {closed.length > 0 ? listTabs : null}
         {closed.length > 0 ? (
-          <CheckSection title="Resolved / ignored" checks={closed} muted />
+          <CheckList
+            checks={listTab === "warnings" ? filteredOpen : closed}
+            muted={listTab === "resolved"}
+            emptyLabel={
+              listTab === "warnings"
+                ? "No open warnings or errors."
+                : "No resolved or ignored checks."
+            }
+            onSelect={setSelectedCheck}
+          />
         ) : null}
-        {search.trim() && filteredChecks.length === 0 ? (
-          <DashCard>
-            <div className="p-8 text-center text-sm text-slate-500">
-              No checks match your search.
-            </div>
-          </DashCard>
-        ) : null}
+        <CheckDetailDrawer
+          check={selectedCheck}
+          onOpenChange={(open) => !open && setSelectedCheck(null)}
+        />
+        {noTabMatches ? emptySearchCard() : null}
       </div>
     );
   }
 
-  const noSearchMatches =
-    search.trim().length > 0 &&
-    filteredOpen.length === 0 &&
-    closed.length === 0;
-
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-slate-200 bg-white px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4">
         <div>
           <p className="text-sm text-slate-600">
             Review validation checks before continuing to harmonization.
           </p>
           <p className="mt-1 text-xs text-slate-400">
-            Checks refresh automatically when you edit invoice or packing list
-            lines.
+            Checks refresh automatically when you edit invoice or packing list lines.
             {revalidating ? " Updating…" : null}
           </p>
         </div>
@@ -235,81 +346,195 @@ export function ChecksTab({
 
       <DashTableBusy
         busy={revalidating || bulk.loading}
-        label={
-          revalidating ? "Re-validating checks…" : "Updating checks…"
-        }
+        label={revalidating ? "Re-validating checks…" : "Updating checks…"}
       >
-      <div className="rounded-2xl border border-slate-200 bg-white px-5 py-3">
-        <label className="block space-y-1.5">
-          <span className="text-xs font-medium text-slate-600">
-            Search checks
-          </span>
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Title, message, severity, status…"
-            className={`${dashInputClass} pl-3 max-w-md`}
+        {searchField}
+        {listTabs}
+        {noTabMatches ? (
+          emptySearchCard()
+        ) : (
+          <CheckList
+            checks={tabChecks}
+            muted={listTab === "resolved"}
+            emptyLabel={
+              listTab === "warnings"
+                ? "No open warnings or errors."
+                : "No resolved or ignored checks."
+            }
+            onSelect={setSelectedCheck}
           />
-        </label>
-        {search.trim() ? (
-          <p className="mt-2 text-xs text-slate-500">
-            {filteredChecks.length} of {checks.length} check(s) match
-          </p>
-        ) : null}
-      </div>
-
-      {noSearchMatches ? (
-        <DashCard>
-          <div className="p-8 text-center text-sm text-slate-500">
-            No checks match your search.
-          </div>
-        </DashCard>
-      ) : null}
-
-      {errors.length > 0 ? (
-        <CheckSection title="Errors" checks={errors} />
-      ) : null}
-      {warnings.length > 0 ? (
-        <CheckSection title="Warnings" checks={warnings} />
-      ) : null}
-      {infos.length > 0 ? (
-        <CheckSection title="Information" checks={infos} />
-      ) : null}
-      {closed.length > 0 ? (
-        <CheckSection title="Resolved / ignored" checks={closed} muted />
-      ) : null}
+        )}
       </DashTableBusy>
+
+      <CheckDetailDrawer
+        check={selectedCheck}
+        onOpenChange={(open) => !open && setSelectedCheck(null)}
+      />
     </div>
   );
 }
 
-function CheckSection({
-  title,
-  checks,
-  muted = false,
+function ChecksTabButton({
+  active,
+  label,
+  count,
+  onClick,
 }: {
-  title: string;
-  checks: DocumentCheckRow[];
-  muted?: boolean;
+  active: boolean;
+  label: string;
+  count: number;
+  onClick: () => void;
 }) {
   return (
-    <DashCard className={muted ? "opacity-80" : undefined}>
-      <div className="border-b border-slate-100 px-5 py-4">
-        <h3 className="font-bold text-slate-900">{title}</h3>
-      </div>
-      <div className="divide-y divide-slate-100">
-        {checks.map((check) => (
-          <div key={check.id} className="px-5 py-4">
-            <div className="mb-1 flex flex-wrap items-center gap-2">
-              <StatusBadge label={check.severity} status={check.severity} />
-              <StatusBadge label={check.status} status={check.status} />
-            </div>
-            <p className="font-medium text-slate-900">{check.title}</p>
-            <p className="mt-1 text-sm text-slate-600">{check.message}</p>
-          </div>
-        ))}
+    <button
+      type="button"
+      onClick={onClick}
+      className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${
+        active
+          ? "bg-[#007bff] text-white"
+          : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+      }`}
+    >
+      {label}
+      <span
+        className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${
+          active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
+        }`}
+      >
+        {count}
+      </span>
+    </button>
+  );
+}
+
+function emptySearchCard() {
+  return (
+    <DashCard>
+      <div className="p-8 text-center text-sm text-slate-500">
+        No checks match your search in this tab.
       </div>
     </DashCard>
+  );
+}
+
+function CheckList({
+  checks,
+  muted = false,
+  emptyLabel,
+  onSelect,
+}: {
+  checks: DocumentCheckRow[];
+  muted?: boolean;
+  emptyLabel: string;
+  onSelect: (check: DocumentCheckRow) => void;
+}) {
+  if (checks.length === 0) {
+    return (
+      <DashCard className={muted ? "opacity-80" : undefined}>
+        <div className="px-5 py-10 text-center text-sm text-slate-500">{emptyLabel}</div>
+      </DashCard>
+    );
+  }
+
+  return (
+    <DashCard className={muted ? "opacity-90" : undefined}>
+      <ul className="divide-y divide-slate-100">
+        {checks.map((check) => (
+          <li key={check.id}>
+            <button
+              type="button"
+              onClick={() => onSelect(check)}
+              className="flex w-full items-start gap-3 px-5 py-4 text-left transition-colors hover:bg-slate-50/80"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                  <StatusBadge label={check.severity} status={check.severity} />
+                  <StatusBadge label={check.status} status={check.status} />
+                </div>
+                <p className="font-medium text-slate-900">{check.title}</p>
+                <p className="mt-1 line-clamp-2 text-sm text-slate-600">{check.message}</p>
+              </div>
+              <span className="mt-2 shrink-0 text-slate-300" aria-hidden>
+                ›
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </DashCard>
+  );
+}
+
+function CheckDetailDrawer({
+  check,
+  onOpenChange,
+}: {
+  check: DocumentCheckRow | null;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const open = check != null;
+  const resolvedAt = formatCheckWhen(check?.resolvedAt);
+  const createdAt = formatCheckWhen(check?.createdAt);
+  const updatedAt = formatCheckWhen(check?.updatedAt);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent showClose className={DRAWER_PANEL_CLASS}>
+        {check ? (
+          <>
+            <DialogHeader className="border-b border-slate-100 px-5 py-4 text-left">
+              <div className="mb-2 flex flex-wrap gap-2">
+                <StatusBadge label={check.severity} status={check.severity} />
+                <StatusBadge label={check.status} status={check.status} />
+              </div>
+              <DialogTitle className="text-lg font-bold text-slate-900">
+                {check.title}
+              </DialogTitle>
+              <DialogDescription className="text-sm text-slate-600">
+                {check.checkType.replace(/_/g, " ")}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
+              <section>
+                <h4 className="text-xs font-bold uppercase tracking-wide text-slate-400">
+                  Message
+                </h4>
+                <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-800">
+                  {check.message}
+                </p>
+              </section>
+
+              {check.details != null ? (
+                <section>
+                  <h4 className="text-xs font-bold uppercase tracking-wide text-slate-400">
+                    Details
+                  </h4>
+                  <div className="mt-2">
+                    <CheckDetailsBlock details={check.details} />
+                  </div>
+                </section>
+              ) : null}
+
+              {check.resolutionNote ? (
+                <section>
+                  <h4 className="text-xs font-bold uppercase tracking-wide text-slate-400">
+                    Resolution note
+                  </h4>
+                  <p className="mt-2 whitespace-pre-wrap text-sm text-slate-800">
+                    {check.resolutionNote}
+                  </p>
+                </section>
+              ) : null}
+
+              <section className="rounded-xl border border-slate-100 bg-slate-50/80 px-4 py-3 text-xs text-slate-500">
+                {createdAt ? <p>Created {createdAt}</p> : null}
+                {updatedAt ? <p className="mt-1">Updated {updatedAt}</p> : null}
+                {resolvedAt ? <p className="mt-1">Resolved {resolvedAt}</p> : null}
+              </section>
+            </div>
+          </>
+        ) : null}
+      </DialogContent>
+    </Dialog>
   );
 }
