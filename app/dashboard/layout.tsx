@@ -1,10 +1,13 @@
 import { Inter } from "next/font/google";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { BrandLogo } from "@/components/BrandLogo";
 import { ClientNotificationBell } from "@/components/dashboard/client/ClientNotificationBell";
 import { DashboardAssistantChat } from "@/components/dashboard/DashboardAssistantChat";
-import { DashboardSidebarShell } from "@/components/dashboard/DashboardSidebarShell";
+import {
+  DashboardMobileNav,
+  DashboardSidebar,
+} from "@/components/dashboard/DashboardSidebar";
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { ensureUserProfile } from "@/lib/auth/ensure-profile";
 import {
   mustChangePasswordFromMeta,
@@ -15,7 +18,6 @@ import { getSessionUserProfile } from "@/lib/auth/require-admin";
 import { toUserMenuUser } from "@/lib/auth/user-display";
 import { getAuthUser } from "@/lib/auth/session";
 import { listClientNotifications } from "@/lib/dashboard/client-shipments";
-import { DashboardNav } from "./DashboardNav";
 
 const inter = Inter({ subsets: ["latin"], display: "swap" });
 
@@ -63,39 +65,48 @@ export default async function DashboardLayout({
     personalShipments && user?.id
       ? await listClientNotifications(user.id, 12)
       : [];
+  const permissions = access.isClientPortal ? undefined : access.permissions;
+  const menuUser = toUserMenuUser(user, profileSession?.profile);
 
   return (
     <div
       className={`dashboard-page landing-page min-h-screen flex flex-col ${inter.className}`}
     >
-      <header className="sticky top-0 z-50 bg-white/80 backdrop-blur-md border-b border-slate-200/40">
-        <div className="dashboard-container h-14 flex items-center justify-between gap-4">
-          <BrandLogo href="/" size="md" className="shrink-0" />
-          {user ? (
-            <div className="flex items-center gap-2">
-              {personalShipments ? (
-                <ClientNotificationBell initialItems={clientNotifications} />
-              ) : null}
-              <DashboardNav
-                user={toUserMenuUser(user, profileSession?.profile)}
-                isClient={isClient}
-                showMyShipmentsLink={
-                  access.legacyRole === "admin" || access.can("notifications.view")
-                }
+      <div className="dashboard-container flex-1 py-4 sm:py-6 lg:py-6">
+        <DashboardShell
+          user={menuUser}
+          isClient={isClient}
+          showMyShipmentsLink={
+            access.legacyRole === "admin" || access.can("notifications.view")
+          }
+          notificationSlot={
+            personalShipments ? (
+              <ClientNotificationBell initialItems={clientNotifications} />
+            ) : null
+          }
+          sidebar={
+            <DashboardSidebar
+              isClient={access.isClientPortal}
+              permissions={permissions}
+              showNotifications={access.can("notifications.view")}
+            />
+          }
+          mobileNav={
+            <div className="mb-4 w-full shrink-0 lg:hidden">
+              <DashboardMobileNav
+                isClient={access.isClientPortal}
+                permissions={permissions}
+                showNotifications={access.can("notifications.view")}
               />
             </div>
-          ) : null}
-        </div>
-      </header>
-      <div className="dashboard-container flex-1 py-6 sm:py-8 flex flex-col lg:flex-row gap-4 lg:gap-6 items-start">
-        <DashboardSidebarShell />
-        <main className="flex-1 min-w-0 w-full pb-[var(--dashboard-fab-bottom)]">
+          }
+        >
           {children}
-        </main>
+        </DashboardShell>
       </div>
       {!isClient ? (
         <Suspense fallback={null}>
-          <DashboardAssistantChat />
+          <DashboardAssistantChat user={menuUser} />
         </Suspense>
       ) : null}
     </div>

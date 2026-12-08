@@ -2,7 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { DashButton, DashCard, DashCardHeader } from "@/components/dashboard/ui";
+import {
+  DashButton,
+  DashCard,
+  DashCardHeader,
+  DashTableSkeleton,
+  Skeleton,
+} from "@/components/dashboard/ui";
 import type { DocumentRuleInput, DocumentScope } from "@/lib/required-documents/defaults";
 
 const fieldClass =
@@ -103,7 +109,20 @@ export function RequiredDocumentsSettingsPanel({
   }
 
   if (loading) {
-    return <p className="text-sm text-slate-500">Loading required documents…</p>;
+    return (
+      <div className="space-y-6" role="status" aria-busy="true" aria-label="Loading required documents">
+        <Skeleton className="h-4 w-full max-w-xl" />
+        <div className="rounded-3xl border border-slate-200/70 bg-white overflow-hidden">
+          <div className="border-b border-slate-100 px-5 py-4">
+            <Skeleton className="h-4 w-32" />
+          </div>
+          <div className="p-5">
+            <DashTableSkeleton columns={4} rows={4} className="border-0" />
+          </div>
+        </div>
+        <Skeleton className="h-10 w-32 rounded-xl" />
+      </div>
+    );
   }
 
   return (

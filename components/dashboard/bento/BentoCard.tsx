@@ -18,7 +18,7 @@ export function BentoCard({
   return (
     <section
       aria-label={label}
-      className={`min-w-0 rounded-2xl border border-slate-200/70 bg-white ${
+      className={`min-w-0 rounded-2xl border border-slate-200/70 bg-white shadow-none ${
         padded ? "p-5 sm:p-6" : ""
       } ${className}`}
     >

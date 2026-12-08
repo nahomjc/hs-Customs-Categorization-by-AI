@@ -10,9 +10,10 @@ import {
 } from "@/app/actions";
 import { NEED_INFO_HS } from "@/lib/allowedHsCodes";
 import { parseDocumentClassificationMeta } from "@/lib/documentClassificationMeta";
+import { DashboardPageBreadcrumbTail } from "@/components/dashboard/DashboardBreadcrumbTail";
 import { DocumentHeroHeader } from "@/components/dashboard/document/DocumentHeroHeader";
 import { HsCodeBadge } from "@/components/dashboard/document/HsCodeBadge";
-import { Breadcrumbs, dashInputClass } from "@/components/dashboard/ui";
+import { dashInputClass } from "@/components/dashboard/ui";
 import { DocumentChat } from "./DocumentChat";
 import { DocumentProcessingStepper } from "./DocumentProcessingStepper";
 
@@ -63,6 +64,15 @@ export function DocumentView(props: {
   } = props;
   const exportLabel =
     defaultExportFormat === "csv" ? "Download CSV" : "Download Excel";
+  const breadcrumbTail = (
+    <DashboardPageBreadcrumbTail
+      items={[
+        { label: "Classification workflow" },
+        { label: "History", href: "/dashboard/history" },
+        { label: fileName ?? "Document" },
+      ]}
+    />
+  );
   const isPreCoded = classificationMode === "pre_coded";
   const hasDocumentHs = items.some((i) => i.sourceHsCode);
   const [status, setStatus] = useState(props.status ?? "uploaded");
@@ -364,12 +374,7 @@ export function DocumentView(props: {
   if (status !== "completed" && status !== "failed") {
     return (
       <div className="w-full min-w-0 space-y-5">
-        <Breadcrumbs
-          items={[
-            { label: "History", href: "/dashboard/history" },
-            { label: fileName ?? "Document" },
-          ]}
-        />
+        {breadcrumbTail}
         <DocumentProcessingStepper
           fileName={fileName}
           status={status}
@@ -385,12 +390,7 @@ export function DocumentView(props: {
   if (error || status === "failed") {
     return (
       <div className="w-full min-w-0 space-y-5">
-        <Breadcrumbs
-          items={[
-            { label: "History", href: "/dashboard/history" },
-            { label: fileName ?? "Document" },
-          ]}
-        />
+        {breadcrumbTail}
         <div className="overflow-hidden rounded-3xl border border-red-100 bg-white">
           <div className="relative px-6 py-10 text-center sm:px-10">
             <div
@@ -450,6 +450,7 @@ export function DocumentView(props: {
 
   return (
     <>
+      {breadcrumbTail}
       <div className="w-full min-w-0 space-y-5 pb-8">
         <DocumentHeroHeader
           fileName={fileName}

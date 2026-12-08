@@ -6,6 +6,7 @@ import {
   DashButton,
   DashCard,
   DashCardHeader,
+  SettingsPageSkeleton,
   dashDateInputClass,
 } from "@/components/dashboard/ui";
 import type { SurtaxMode, TaxScopeType } from "@/lib/import-taxes/types";
@@ -163,7 +164,7 @@ export function ImportTaxesSettingsPanel({ readOnly = false }: { readOnly?: bool
   }
 
   if (loading) {
-    return <p className="text-sm text-slate-500">Loading import taxes…</p>;
+    return <SettingsPageSkeleton />;
   }
   if (!data) {
     return <p className="text-sm text-slate-500">Import tax rates could not be loaded.</p>;

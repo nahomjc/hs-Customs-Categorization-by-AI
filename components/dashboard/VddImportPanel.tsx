@@ -10,11 +10,13 @@ import {
   DashTableEmpty,
   DashTableHead,
   DashTableHeaderRow,
+  DashTableSkeleton,
   DashTbody,
   DashTd,
   DashTh,
   DashTr,
   PageHeader,
+  Skeleton,
   dashInputClass,
   dashSelectClass,
 } from "@/components/dashboard/ui";
@@ -264,19 +266,6 @@ function RecordsTableBody({
         );
       })}
     </>
-  );
-}
-
-function TableLoadingState({ label = "Loading rows…" }: { label?: string }) {
-  return (
-    <div
-      className="flex min-h-[14rem] flex-col items-center justify-center gap-3 rounded-xl border border-slate-100 bg-slate-50/80"
-      role="status"
-      aria-live="polite"
-    >
-      <span className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-[#007bff]" />
-      <p className="text-sm font-medium text-slate-600">{label}</p>
-    </div>
   );
 }
 
@@ -865,14 +854,16 @@ export function VddImportPanel() {
             </label>
           </div>
 
-          <p className="text-sm text-slate-500">
-            {loadingAll
-              ? "Loading…"
-              : `${allTotal.toLocaleString()} rows · click a column header to sort`}
-          </p>
+          {loadingAll && allRows.length === 0 ? (
+            <Skeleton className="h-4 w-64" aria-hidden />
+          ) : (
+            <p className="text-sm text-slate-500">
+              {`${allTotal.toLocaleString()} rows · click a column header to sort`}
+            </p>
+          )}
 
           {loadingAll && allRows.length === 0 ? (
-            <TableLoadingState label="Loading imported rows…" />
+            <DashTableSkeleton columns={6} rows={8} />
           ) : (
             <>
               <div className="overflow-x-auto">
@@ -1111,7 +1102,7 @@ export function VddImportPanel() {
             Click <strong>View</strong> to open that file&apos;s rows in a popup.
           </p>
           {loadingBatches ? (
-            <p className="text-sm text-slate-500">Loading…</p>
+            <DashTableSkeleton columns={6} rows={4} />
           ) : (
             <DashTable>
               <DashTableHead>
@@ -1526,15 +1517,17 @@ export function VddImportPanel() {
                   disabled={loadingModal && modalRows.length === 0}
                 />
               </label>
-              <p className="pb-2 text-sm text-slate-500">
-                {loadingModal
-                  ? "Loading…"
-                  : `${modalTotal.toLocaleString()} rows`}
-              </p>
+              {loadingModal && modalRows.length === 0 ? (
+                <Skeleton className="mb-2 h-4 w-28" aria-hidden />
+              ) : (
+                <p className="pb-2 text-sm text-slate-500">
+                  {`${modalTotal.toLocaleString()} rows`}
+                </p>
+              )}
             </div>
 
             {loadingModal && modalRows.length === 0 ? (
-              <TableLoadingState label="Loading imported rows…" />
+              <DashTableSkeleton columns={7} rows={6} />
             ) : (
               <>
                 <div className="overflow-x-auto">

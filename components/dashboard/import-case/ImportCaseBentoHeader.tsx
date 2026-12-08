@@ -6,7 +6,7 @@ import {
 import { BENTO_COLORS, RingChart } from "@/components/dashboard/bento/charts";
 import { ClientShipmentTrackingHeaderAction } from "@/components/dashboard/import-case/ClientShipmentTrackingHeaderAction";
 import type { ImportCaseHeroStats } from "@/components/dashboard/import-case/ImportCaseHero";
-import { Breadcrumbs, DashButton, StatusBadge } from "@/components/dashboard/ui";
+import { DashButton, StatusBadge } from "@/components/dashboard/ui";
 import type { ImportCaseRow } from "@/db/schema/importCases";
 import { getCountryLabel } from "@/lib/countries";
 import {
@@ -121,13 +121,7 @@ export function ImportCaseBentoHeader({
   return (
     <div className="space-y-4">
       <BentoCard label="Import case summary">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Breadcrumbs
-            items={[
-              { label: "Import cases", href: "/dashboard/import-cases" },
-              { label: importCase.caseNumber },
-            ]}
-          />
+        <div className="flex flex-wrap items-center justify-end gap-3">
           <div className="flex shrink-0 items-center gap-2">
             <DashButton
               href={
@@ -164,11 +158,11 @@ export function ImportCaseBentoHeader({
                 <img
                   src={clientAvatarUrl}
                   alt={clientLabel ? `${clientLabel} avatar` : "Client avatar"}
-                  className="h-16 w-16 rounded-2xl border border-slate-200/80 object-cover shadow-sm sm:h-[4.5rem] sm:w-[4.5rem]"
+                  className="h-16 w-16 rounded-2xl border border-slate-200/80 object-cover sm:h-[4.5rem] sm:w-[4.5rem]"
                 />
               ) : (
                 <span
-                  className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[#007bff]/15 bg-gradient-to-br from-[#007bff] to-[#0069d9] text-lg font-bold tracking-wide text-white shadow-sm sm:h-[4.5rem] sm:w-[4.5rem] sm:text-xl"
+                  className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[#007bff]/15 bg-gradient-to-br from-[#007bff] to-[#0069d9] text-lg font-bold tracking-wide text-white sm:h-[4.5rem] sm:w-[4.5rem] sm:text-xl"
                   aria-hidden={!clientLabel}
                   title={clientLabel ?? "No client linked"}
                 >

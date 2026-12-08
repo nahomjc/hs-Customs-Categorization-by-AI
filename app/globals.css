@@ -47,12 +47,21 @@ body {
 	background-color: var(--landing-bg);
 }
 
-/* Marketing / auth shells — flat cards & buttons (dashboard keeps its shadows) */
+/* Marketing / auth shells — flat cards & buttons */
 .landing-page:not(.dashboard-page) :where(button, a, [role="button"]) {
 	box-shadow: none !important;
 }
 
 .landing-page:not(.dashboard-page) :where([class*="shadow"]) {
+	box-shadow: none !important;
+}
+
+/* Dashboard / management — flat cards, buttons, menus (borders only) */
+.dashboard-page :where(button, a, [role="button"], input[type="submit"], input[type="button"]) {
+	box-shadow: none !important;
+}
+
+.dashboard-page :where([class*="shadow"]) {
 	box-shadow: none !important;
 }
 
@@ -386,12 +395,9 @@ body {
 	color: #fff;
 	background: linear-gradient(135deg, #0084ff 0%, #007bff 48%, #0069d9 100%);
 	border: 1px solid rgba(255, 255, 255, 0.35);
-	box-shadow:
-		0 4px 14px rgba(0, 123, 255, 0.35),
-		0 1px 2px rgba(15, 23, 42, 0.08);
+	box-shadow: none;
 	transition:
 		transform 0.2s ease,
-		box-shadow 0.2s ease,
 		background 0.2s ease;
 }
 
@@ -439,9 +445,7 @@ body {
 
 .dashboard-assistant-fab:hover {
 	transform: translateY(-1px);
-	box-shadow:
-		0 8px 22px rgba(0, 123, 255, 0.45),
-		0 2px 4px rgba(15, 23, 42, 0.1);
+	box-shadow: none;
 }
 
 .dashboard-assistant-fab--open::before,
@@ -456,9 +460,7 @@ body {
 	border-radius: 1rem;
 	border: 1px solid rgba(0, 123, 255, 0.22);
 	background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
-	box-shadow:
-		0 12px 32px rgba(15, 23, 42, 0.12),
-		0 0 0 1px rgba(255, 255, 255, 0.8) inset;
+	box-shadow: none;
 	animation: dashboard-assistant-hint-in 0.35s ease-out;
 }
 
@@ -481,40 +483,21 @@ body {
 	}
 }
 
-/* Dashboard AI assistant chat panel */
+/* Dashboard AI assistant — floating chat window */
 .dashboard-assistant-panel {
 	position: fixed;
 	z-index: 50;
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
-	bottom: 5.5rem;
-	right: 1.5rem;
-	width: min(calc(100vw - 2rem), 24rem);
-	max-height: min(72vh, 34rem);
 	border-radius: 1.25rem;
-	border: 1px solid rgba(226, 232, 240, 0.9);
+	border: 1px solid rgba(226, 232, 240, 0.95);
 	background: #f8fafc;
-	box-shadow:
-		0 24px 48px rgba(15, 23, 42, 0.14),
-		0 0 0 1px rgba(255, 255, 255, 0.6) inset;
+	box-shadow: none;
 }
 
-.dashboard-assistant-panel--expanded {
-	inset: 1rem;
-	bottom: 1rem;
-	right: 1rem;
-	left: 1rem;
-	width: auto;
-	max-height: none;
-	height: calc(100vh - 2rem);
-}
-
-@media (min-width: 768px) {
-	.dashboard-assistant-panel--expanded {
-		inset: 2rem;
-		height: calc(100vh - 4rem);
-	}
+.dashboard-assistant-panel--maximized {
+	border-radius: 1rem;
 }
 
 .dashboard-assistant-header {
@@ -526,11 +509,40 @@ body {
 	padding: 0.875rem 1rem;
 	border-bottom: 1px solid rgba(226, 232, 240, 0.9);
 	background: #fff;
+	user-select: none;
+}
+
+.dashboard-assistant-header--draggable {
+	cursor: grab;
+	touch-action: none;
+}
+
+.dashboard-assistant-header--draggable:active {
+	cursor: grabbing;
+}
+
+.dashboard-assistant-resize-handle {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	z-index: 2;
+	width: 1.125rem;
+	height: 1.125rem;
+	cursor: nwse-resize;
+	touch-action: none;
+	background: linear-gradient(
+		135deg,
+		transparent 0 42%,
+		rgba(148, 163, 184, 0.55) 42% 48%,
+		transparent 48% 62%,
+		rgba(148, 163, 184, 0.55) 62% 68%,
+		transparent 68%
+	);
 }
 
 .dashboard-assistant-messages {
 	flex: 1;
-	min-height: 12rem;
+	min-height: 0;
 	overflow-y: auto;
 	padding: 1rem;
 	display: flex;
@@ -610,6 +622,30 @@ body {
 .dashboard-assistant-send:disabled {
 	opacity: 0.45;
 	cursor: not-allowed;
+}
+
+/* Shadcn-style day picker (dashboard analytics / accuracy) */
+.rdp-dashboard {
+	--rdp-accent-color: #007bff;
+	--rdp-accent-background-color: #eff6ff;
+	--rdp-day_button-border-radius: 0.65rem;
+	font-size: 0.875rem;
+}
+
+.rdp-dashboard .rdp-month_caption {
+	font-size: 0.875rem;
+	font-weight: 600;
+	color: #0f172a;
+}
+
+.rdp-dashboard .rdp-weekday {
+	font-size: 0.7rem;
+	font-weight: 600;
+	color: #94a3b8;
+}
+
+.rdp-dashboard .rdp-day_button:hover:not([disabled]) {
+	background: #f1f5f9;
 }
 
 /* Intro splash — white + blue (matches landing-page) */

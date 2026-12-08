@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { Breadcrumbs } from "@/components/dashboard/ui";
 import { fileTypeIconColor, fileTypeLabel } from "@/lib/documentUiUtils";
 
 type DocumentHeroHeaderProps = {
@@ -41,13 +40,6 @@ export function DocumentHeroHeader({
       <div className="relative px-5 py-5 sm:px-7 sm:py-6">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0 flex-1 space-y-4">
-            <Breadcrumbs
-              items={[
-                { label: "History", href: "/dashboard/history" },
-                { label: fileName ?? "Document" },
-              ]}
-            />
-
             <div className="flex items-start gap-4">
               <div
                 className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${iconGradient}`}

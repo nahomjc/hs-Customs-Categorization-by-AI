@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
+import { DashboardPageBreadcrumbTail } from "@/components/dashboard/DashboardBreadcrumbTail";
 import { DashCard, PageHeader, StatusBadge } from "@/components/dashboard/ui";
 import { ShipmentWorkflowStepper } from "@/components/dashboard/client/ShipmentWorkflowStepper";
 import { db } from "@/db";
@@ -55,14 +56,15 @@ export default async function MyShipmentDetailPage({ params }: PageProps) {
 
   return (
     <div className="w-full min-w-0 space-y-5 sm:space-y-6">
-      <PageHeader
-        title={shipment.caseNumber}
-        description="Clearance workflow for this shipment"
-        breadcrumbs={[
-          { label: "Dashboard", href: "/dashboard" },
+      <DashboardPageBreadcrumbTail
+        items={[
           { label: "My shipments", href: "/dashboard/my-shipments" },
           { label: shipment.caseNumber },
         ]}
+      />
+      <PageHeader
+        title={shipment.caseNumber}
+        description="Clearance workflow for this shipment"
         action={
           <StatusBadge
             label={getTrackingLabel(current)}

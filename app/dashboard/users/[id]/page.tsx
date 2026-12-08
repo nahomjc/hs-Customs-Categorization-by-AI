@@ -1,5 +1,5 @@
 import { AccessDenied } from "@/components/dashboard/AccessDenied";
-import { Breadcrumbs } from "@/components/dashboard/ui";
+import { DashboardPageBreadcrumbTail } from "@/components/dashboard/DashboardBreadcrumbTail";
 import { UserDetailPanel } from "@/components/dashboard/UserDetailPanel";
 import { listStoredRoles, lookupAccessRoleNames } from "@/lib/auth/access-roles-store";
 import { assignableRoleOptions, selectedAssignableRole } from "@/lib/auth/assignable-roles";
@@ -33,9 +33,10 @@ export default async function UserDetailPage({ params }: PageProps) {
   if (!user) {
     return (
       <div className="space-y-4">
-        <Breadcrumbs
+        <DashboardPageBreadcrumbTail
           items={[
-            { label: "Users", href: "/dashboard/users" },
+            { label: "IAM" },
+            { label: "User list", href: "/dashboard/users" },
             { label: "Not found" },
           ]}
         />
@@ -53,9 +54,10 @@ export default async function UserDetailPage({ params }: PageProps) {
 
   return (
     <div className="space-y-4">
-      <Breadcrumbs
+      <DashboardPageBreadcrumbTail
         items={[
-          { label: "Users", href: "/dashboard/users" },
+          { label: "IAM" },
+          { label: "User list", href: "/dashboard/users" },
           { label: displayName },
         ]}
       />

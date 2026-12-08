@@ -5,7 +5,7 @@ import {
   settingsTabDescription,
   type SettingsTabId,
 } from "@/lib/settings/settings-tabs";
-import { PageHeader } from "@/components/dashboard/ui";
+import { PageHeader, SettingsPageSkeleton } from "@/components/dashboard/ui";
 import { loadAccessContext } from "@/lib/auth/access-context";
 import { clampPreferencesForRole } from "@/lib/auth/settings-meta";
 import { getUserPreferences } from "@/lib/settings/user-settings";
@@ -63,9 +63,7 @@ export default async function SettingsPage({ searchParams }: PageProps) {
         title="Settings"
         description={settingsTabDescription(activeTab, role)}
       />
-      <Suspense
-        fallback={<p className="text-sm text-slate-500">Loading settings…</p>}
-      >
+      <Suspense fallback={<SettingsPageSkeleton showTabs={isAdmin} />}>
         <SettingsPageContent
           email={profile.email ?? user.email}
           fullName={profile.fullName}

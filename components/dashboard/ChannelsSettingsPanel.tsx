@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
+  ChannelsSettingsPanelSkeleton,
   DashButton,
   DashCard,
   DashCardHeader,
@@ -121,7 +122,7 @@ export function ChannelsSettingsPanel({ readOnly = false }: { readOnly?: boolean
   }
 
   if (loading) {
-    return <p className="text-sm text-slate-500">Loading channel settings…</p>;
+    return <ChannelsSettingsPanelSkeleton />;
   }
 
   return (

@@ -26,6 +26,19 @@ export function toDateKey(d: Date): string {
   return x.toISOString().slice(0, 10);
 }
 
+/** Parse YYYY-MM-DD as local noon to avoid timezone day shifts. */
+export function dateKeyToDate(key: string): Date {
+  return new Date(`${key}T12:00:00`);
+}
+
+export function formatDateKeyLabel(key: string): string {
+  return dateKeyToDate(key).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
 import type { AnalyticsRangePreset } from "@/lib/settings/preferences";
 
 function startOfToday(): Date {

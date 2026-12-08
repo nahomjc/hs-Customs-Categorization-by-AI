@@ -94,28 +94,26 @@ function StepDot({
     ? "transition-all duration-200 ease-out group-hover:scale-105 group-active:scale-95"
     : "";
 
-  let tone =
-    "border-2 border-slate-200 bg-white text-slate-600 shadow-sm shadow-slate-200/50";
+  let tone = "border-2 border-slate-200 bg-white text-slate-600";
   let hover = "";
 
   if (status === "complete") {
-    tone =
-      "border-0 bg-emerald-500 text-white shadow-md shadow-emerald-500/25";
+    tone = "border-0 bg-emerald-500 text-white";
     hover = interactive
-      ? "group-hover:bg-emerald-600 group-hover:shadow-lg group-hover:shadow-emerald-500/35 group-hover:ring-2 group-hover:ring-emerald-200"
+      ? "group-hover:bg-emerald-600 group-hover:ring-2 group-hover:ring-emerald-200"
       : "";
   } else if (status === "current") {
     tone =
-      "border-0 bg-[#007bff] text-white shadow-md shadow-[#007bff]/30 ring-4 ring-blue-100";
+      "border-0 bg-[#007bff] text-white ring-4 ring-blue-100";
     hover = interactive
-      ? "group-hover:bg-[#0069d9] group-hover:ring-[5px] group-hover:ring-blue-100/90 group-hover:shadow-lg group-hover:shadow-blue-500/25"
+      ? "group-hover:bg-[#0069d9] group-hover:ring-[5px] group-hover:ring-blue-100/90"
       : "";
   } else if (status === "locked") {
     tone =
-      "border border-dashed border-slate-200 bg-slate-50 text-slate-300 shadow-none";
+      "border border-dashed border-slate-200 bg-slate-50 text-slate-300";
   } else if (interactive) {
     hover =
-      "group-hover:border-[#007bff] group-hover:bg-blue-50 group-hover:text-[#007bff] group-hover:shadow-md group-hover:shadow-blue-500/15";
+      "group-hover:border-[#007bff] group-hover:bg-blue-50 group-hover:text-[#007bff]";
   }
 
   return (

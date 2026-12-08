@@ -88,34 +88,61 @@ export type BreadcrumbItem = {
   href?: string;
 };
 
-export function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
+export function Breadcrumbs({
+  items,
+  variant = "default",
+}: {
+  items: BreadcrumbItem[];
+  variant?: "default" | "header";
+}) {
   if (items.length === 0) return null;
 
+  const isHeader = variant === "header";
+
   return (
-    <nav aria-label="Breadcrumb">
-      <ol className="flex items-center gap-2 text-xs text-slate-500 min-w-0 flex-wrap">
+    <nav aria-label="Breadcrumb" className="min-w-0">
+      <ol
+        className={`flex min-w-0 flex-wrap items-center ${
+          isHeader ? "gap-2 text-sm" : "gap-2 text-xs text-slate-500"
+        }`}
+      >
         {items.map((item, index) => {
           const isLast = index === items.length - 1;
           return (
             <li
               key={`${item.label}-${index}`}
-              className="flex items-center gap-2 min-w-0"
+              className="flex min-w-0 items-center gap-2"
             >
               {index > 0 ? (
-                <span className="text-slate-300" aria-hidden>
-                  /
+                <span
+                  className={isHeader ? "text-slate-400" : "text-slate-300"}
+                  aria-hidden
+                >
+                  {isHeader ? "›" : "/"}
                 </span>
               ) : null}
               {item.href && !isLast ? (
                 <Link
                   href={item.href}
-                  className="hover:text-indigo-600 transition-colors shrink-0"
+                  className={`truncate transition-colors ${
+                    isHeader
+                      ? "font-medium text-slate-500 hover:text-slate-800"
+                      : "shrink-0 hover:text-indigo-600"
+                  }`}
                 >
                   {item.label}
                 </Link>
               ) : (
                 <span
-                  className="text-slate-700 font-medium truncate"
+                  className={`truncate ${
+                    isLast
+                      ? isHeader
+                        ? "font-semibold text-slate-900"
+                        : "font-medium text-slate-700"
+                      : isHeader
+                        ? "font-medium text-slate-500"
+                        : "text-slate-700"
+                  }`}
                   aria-current={isLast ? "page" : undefined}
                 >
                   {item.label}
@@ -133,17 +160,16 @@ export function PageHeader({
   title,
   description,
   action,
-  breadcrumbs,
 }: {
   title: string;
   description?: string;
   action?: ReactNode;
+  /** @deprecated Breadcrumbs render in the dashboard content header. */
   breadcrumbs?: BreadcrumbItem[];
 }) {
   return (
     <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
       <div className="min-w-0 space-y-1.5">
-        {breadcrumbs?.length ? <Breadcrumbs items={breadcrumbs} /> : null}
         <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">
           {title}
         </h1>
@@ -191,7 +217,7 @@ export function DashCard({
 }) {
   return (
     <div
-      className={`rounded-3xl border border-slate-200/70 bg-white overflow-hidden ${className}`}
+      className={`rounded-3xl border border-slate-200/70 bg-white overflow-hidden shadow-none ${className}`}
     >
       {children}
     </div>
@@ -234,11 +260,11 @@ export function DashButton({
     "inline-flex items-center justify-center gap-2 font-semibold text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
   const variants = {
     primary:
-      "px-5 py-2.5 rounded-xl bg-[#007bff] text-white hover:bg-[#0069d9]",
+      "px-5 py-2.5 rounded-xl bg-[#007bff] text-white shadow-none hover:bg-[#0069d9]",
     secondary:
-      "px-5 py-2.5 rounded-xl border border-gray-200 bg-white text-gray-900 hover:bg-gray-50",
+      "px-5 py-2.5 rounded-xl border border-gray-200 bg-white text-gray-900 shadow-none hover:bg-gray-50",
     ghost:
-      "px-3 py-1.5 rounded-lg text-[#007bff] bg-blue-50 hover:bg-blue-100",
+      "px-3 py-1.5 rounded-lg text-[#007bff] bg-blue-50 shadow-none hover:bg-blue-100",
   };
   const cls = `${base} ${variants[variant]} ${className}`;
 
@@ -344,6 +370,122 @@ export function DashTableBusy({
           <DashSpinner label={label} />
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** Pulse block — no visible “Loading” text */
+export function Skeleton({ className = "" }: { className?: string }) {
+  return (
+    <div
+      aria-hidden
+      className={`animate-pulse rounded-lg bg-slate-200/80 ${className}`}
+    />
+  );
+}
+
+export function DashTableSkeleton({
+  columns = 5,
+  rows = 6,
+  className = "",
+}: {
+  columns?: number;
+  rows?: number;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`overflow-hidden rounded-xl border border-slate-100 bg-white ${className}`}
+      role="status"
+      aria-busy="true"
+      aria-label="Loading content"
+    >
+      <div className="flex gap-3 border-b border-slate-100 bg-slate-50/90 px-4 py-3">
+        {Array.from({ length: columns }, (_, i) => (
+          <Skeleton key={`h-${i}`} className="h-3 flex-1 max-w-[5.5rem]" />
+        ))}
+      </div>
+      <div className="divide-y divide-slate-100">
+        {Array.from({ length: rows }, (_, row) => (
+          <div key={row} className="flex gap-3 px-4 py-3.5">
+            {Array.from({ length: columns }, (_, col) => (
+              <Skeleton
+                key={`${row}-${col}`}
+                className={`h-3.5 flex-1 ${col === 0 ? "max-w-[8rem]" : "max-w-[6rem]"}`}
+              />
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Matches settings layout (tabs + profile / preferences cards). */
+export function SettingsPageSkeleton({
+  showTabs = false,
+}: {
+  showTabs?: boolean;
+}) {
+  return (
+    <div className="space-y-6" role="status" aria-busy="true" aria-label="Loading settings">
+      {showTabs ? (
+        <div className="flex flex-wrap gap-2">
+          <Skeleton className="h-10 w-24 rounded-xl" />
+          <Skeleton className="h-10 w-28 rounded-xl" />
+        </div>
+      ) : null}
+      <div className="space-y-6">
+        <div className="rounded-3xl border border-slate-200/70 bg-white overflow-hidden">
+          <div className="border-b border-slate-100 px-5 py-4">
+            <Skeleton className="h-4 w-20" />
+          </div>
+          <div className="space-y-4 p-5 sm:p-6">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full max-w-md" />
+          </div>
+        </div>
+        <div className="rounded-3xl border border-slate-200/70 bg-white overflow-hidden">
+          <div className="border-b border-slate-100 px-5 py-4">
+            <Skeleton className="h-4 w-28" />
+          </div>
+          <div className="space-y-3 p-5 sm:p-6">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="flex items-center justify-between gap-4">
+                <Skeleton className="h-4 w-40" />
+                <Skeleton className="h-6 w-11 rounded-full" />
+              </div>
+            ))}
+          </div>
+        </div>
+        <Skeleton className="h-10 w-32 rounded-xl" />
+      </div>
+    </div>
+  );
+}
+
+/** Channels tab (Telegram + SMS cards). */
+export function ChannelsSettingsPanelSkeleton() {
+  return (
+    <div className="space-y-6" role="status" aria-busy="true" aria-label="Loading channel settings">
+      <Skeleton className="h-4 w-full max-w-lg" />
+      {Array.from({ length: 2 }).map((_, card) => (
+        <div
+          key={card}
+          className="rounded-3xl border border-slate-200/70 bg-white overflow-hidden"
+        >
+          <div className="border-b border-slate-100 px-5 py-4">
+            <Skeleton className="h-4 w-24" />
+          </div>
+          <div className="space-y-4 p-5">
+            <Skeleton className="h-4 w-48" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full max-w-md" />
+            <Skeleton className="h-9 w-28 rounded-xl" />
+          </div>
+        </div>
+      ))}
+      <Skeleton className="h-10 w-36 rounded-xl" />
     </div>
   );
 }

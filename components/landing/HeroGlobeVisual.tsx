@@ -1111,10 +1111,10 @@ export function HeroGlobeVisual({ reduced }: { reduced?: boolean }) {
           velocity.current.x *= 0.85;
         } else if (!dragging.current) {
           rotY.current += dt * 0.00011 + velocity.current.y;
-          rotX.current += velocity.current.x;
+        rotX.current += velocity.current.x;
           velocity.current.y *= 0.92;
           velocity.current.x *= 0.9;
-          rotX.current = Math.max(-0.55, Math.min(0.55, rotX.current));
+        rotX.current = Math.max(-0.55, Math.min(0.55, rotX.current));
         } else {
           velocity.current.y *= 0.88;
           velocity.current.x *= 0.88;

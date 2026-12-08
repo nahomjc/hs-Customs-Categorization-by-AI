@@ -163,7 +163,7 @@ export function NotificationsInbox({
               onClick={() => setFilter(tab.id)}
               className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${
                 filter === tab.id
-                  ? "bg-white text-slate-900 shadow-sm"
+                  ? "bg-white text-slate-900"
                   : "text-slate-500 hover:text-slate-800"
               }`}
             >

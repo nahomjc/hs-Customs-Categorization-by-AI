@@ -1,7 +1,71 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
+import { UserAvatar, type UserMenuUser } from "@/components/auth/UserMenu";
+
+type PanelRect = { x: number; y: number; width: number; height: number };
+
+const PANEL_MIN_W = 300;
+const PANEL_MIN_H = 380;
+const PANEL_DEFAULT_W = 384;
+const PANEL_DEFAULT_H = 520;
+const PANEL_MARGIN = 12;
+const PANEL_FAB_OFFSET = 88;
+
+function clampPanel(rect: PanelRect): PanelRect {
+  if (typeof window === "undefined") return rect;
+  const maxW = Math.max(PANEL_MIN_W, window.innerWidth - PANEL_MARGIN * 2);
+  const maxH = Math.max(PANEL_MIN_H, window.innerHeight - PANEL_MARGIN * 2);
+  const width = Math.max(PANEL_MIN_W, Math.min(rect.width, maxW));
+  const height = Math.max(PANEL_MIN_H, Math.min(rect.height, maxH));
+  const x = Math.max(
+    PANEL_MARGIN,
+    Math.min(rect.x, window.innerWidth - width - PANEL_MARGIN),
+  );
+  const y = Math.max(
+    PANEL_MARGIN,
+    Math.min(rect.y, window.innerHeight - height - PANEL_MARGIN),
+  );
+  return { x, y, width, height };
+}
+
+function defaultPanelRect(): PanelRect {
+  if (typeof window === "undefined") {
+    return { x: 0, y: 0, width: PANEL_DEFAULT_W, height: PANEL_DEFAULT_H };
+  }
+  const width = Math.min(PANEL_DEFAULT_W, window.innerWidth - PANEL_MARGIN * 2);
+  const height = Math.min(
+    PANEL_DEFAULT_H,
+    window.innerHeight - PANEL_FAB_OFFSET - PANEL_MARGIN,
+  );
+  return clampPanel({
+    width,
+    height,
+    x: window.innerWidth - width - PANEL_MARGIN,
+    y: window.innerHeight - height - PANEL_FAB_OFFSET,
+  });
+}
+
+function maximizedPanelRect(): PanelRect {
+  if (typeof window === "undefined") {
+    return { x: PANEL_MARGIN, y: PANEL_MARGIN, width: 800, height: 600 };
+  }
+  const margin = window.innerWidth >= 768 ? 32 : 16;
+  return {
+    x: margin,
+    y: margin,
+    width: window.innerWidth - margin * 2,
+    height: window.innerHeight - margin * 2,
+  };
+}
 
 type Message = { id: string; role: "user" | "assistant"; content: string };
 
@@ -48,10 +112,25 @@ function IconButton({
 function AssistantMark() {
   return (
     <div
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-[11px] font-bold tracking-tight text-white shadow-sm"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white"
       aria-hidden
     >
-      IL
+      <svg
+        className="h-5 w-5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.75}
+        viewBox="0 0 24 24"
+      >
+        <title>Assistant</title>
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          d="M12 3v1.5M8.25 7.5h7.5a2.25 2.25 0 012.25 2.25v5.25a2.25 2.25 0 01-2.25 2.25h-7.5a2.25 2.25 0 01-2.25-2.25V9.75a2.25 2.25 0 012.25-2.25z"
+        />
+        <path strokeLinecap="round" d="M9 11.25h.01M15 11.25h.01" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 15h4.5M6 12H4.5v4.5H6M18 12h1.5v4.5H18" />
+      </svg>
     </div>
   );
 }
@@ -70,7 +149,8 @@ function ThinkingDots() {
   );
 }
 
-export function DashboardAssistantChat() {
+export function DashboardAssistantChat({ user }: { user: UserMenuUser }) {
+  const userLabel = user.name?.trim() || user.email;
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const onImportCase =
@@ -79,7 +159,9 @@ export function DashboardAssistantChat() {
   const wizardStepId = searchParams.get("step");
   const suggestions = onImportCase ? IMPORT_CASE_SUGGESTIONS : DEFAULT_SUGGESTIONS;
   const [open, setOpen] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+  const [maximized, setMaximized] = useState(false);
+  const [panelRect, setPanelRect] = useState<PanelRect | null>(null);
+  const beforeMaximizeRef = useRef<PanelRect | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -178,15 +260,19 @@ export function DashboardAssistantChat() {
     }
   };
 
+  const ensurePanelRect = useCallback(() => {
+    setPanelRect((current) => current ?? defaultPanelRect());
+  }, []);
+
   const openAssistant = () => {
     dismissStepHint();
+    ensurePanelRect();
     setOpen(true);
-    setExpanded(false);
   };
 
   const closeAssistant = () => {
     setOpen(false);
-    setExpanded(false);
+    setMaximized(false);
   };
 
   const toggleAssistant = () => {
@@ -195,9 +281,120 @@ export function DashboardAssistantChat() {
       return;
     }
     dismissStepHint();
+    ensurePanelRect();
     setOpen(true);
-    setExpanded(false);
   };
+
+  const toggleMaximize = () => {
+    if (maximized) {
+      setPanelRect(beforeMaximizeRef.current ?? defaultPanelRect());
+      setMaximized(false);
+      return;
+    }
+    setPanelRect((current) => {
+      if (current) beforeMaximizeRef.current = current;
+      return maximizedPanelRect();
+    });
+    setMaximized(true);
+  };
+
+  const startPanelDrag = (event: ReactPointerEvent<HTMLElement>) => {
+    if (maximized) return;
+    if ((event.target as HTMLElement).closest("button")) return;
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const pointerId = event.pointerId;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const origin = panelRect;
+    if (!origin) return;
+
+    const onMove = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      ev.preventDefault();
+      setPanelRect(
+        clampPanel({
+          ...origin,
+          x: origin.x + (ev.clientX - startX),
+          y: origin.y + (ev.clientY - startY),
+        }),
+      );
+    };
+    const end = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      cleanup();
+    };
+    const cleanup = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      window.removeEventListener("blur", cleanup);
+      document.body.style.removeProperty("user-select");
+      document.body.style.removeProperty("cursor");
+    };
+
+    document.body.style.userSelect = "none";
+    document.body.style.cursor = "grabbing";
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+    window.addEventListener("blur", cleanup);
+  };
+
+  const startPanelResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (maximized) return;
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const pointerId = event.pointerId;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const origin = panelRect;
+    if (!origin) return;
+
+    const onMove = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      ev.preventDefault();
+      setPanelRect(
+        clampPanel({
+          ...origin,
+          width: origin.width + (ev.clientX - startX),
+          height: origin.height + (ev.clientY - startY),
+        }),
+      );
+    };
+    const end = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      cleanup();
+    };
+    const cleanup = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      window.removeEventListener("blur", cleanup);
+      document.body.style.removeProperty("user-select");
+      document.body.style.removeProperty("cursor");
+    };
+
+    document.body.style.userSelect = "none";
+    document.body.style.cursor = "nwse-resize";
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+    window.addEventListener("blur", cleanup);
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const onResize = () => {
+      setPanelRect((current) => {
+        if (!current) return current;
+        return maximized ? maximizedPanelRect() : clampPanel(current);
+      });
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [open, maximized]);
 
   const contextLine = onImportCase
     ? "Step-aware · this import case"
@@ -285,19 +482,30 @@ export function DashboardAssistantChat() {
         </button>
       </div>
 
-      {open && (
+      {open && panelRect ? (
         <div
           className={`dashboard-assistant-panel ${
-            expanded ? "dashboard-assistant-panel--expanded" : ""
+            maximized ? "dashboard-assistant-panel--maximized" : ""
           }`}
+          style={{
+            left: panelRect.x,
+            top: panelRect.y,
+            width: panelRect.width,
+            height: panelRect.height,
+          }}
           role="dialog"
-          aria-modal="true"
+          aria-modal="false"
           aria-label="Impact Assistant"
         >
-          <header className="dashboard-assistant-header">
+          <header
+            className={`dashboard-assistant-header ${
+              maximized ? "" : "dashboard-assistant-header--draggable"
+            }`}
+            onPointerDown={startPanelDrag}
+          >
             <div className="flex min-w-0 items-center gap-3">
               <div className="relative shrink-0">
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-[#007bff] to-[#0069d9] text-white shadow-md shadow-blue-500/20">
+                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-[#007bff] to-[#0069d9] text-white">
                   <svg
                     className="h-5 w-5"
                     fill="none"
@@ -327,10 +535,10 @@ export function DashboardAssistantChat() {
             </div>
             <div className="flex shrink-0 items-center gap-0.5">
               <IconButton
-                label={expanded ? "Restore panel size" : "Expand panel"}
-                onClick={() => setExpanded((e) => !e)}
+                label={maximized ? "Restore window size" : "Maximize window"}
+                onClick={toggleMaximize}
               >
-                {expanded ? (
+                {maximized ? (
                   <svg
                     className="h-5 w-5"
                     fill="none"
@@ -402,7 +610,7 @@ export function DashboardAssistantChat() {
                         type="button"
                         onClick={() => send(s)}
                         disabled={loading}
-                        className="w-full rounded-xl border border-slate-200/80 bg-white px-3 py-2.5 text-left text-xs font-medium leading-snug text-slate-700 shadow-sm transition-colors hover:border-[#007bff]/35 hover:bg-blue-50/50 hover:text-[#007bff] disabled:opacity-50"
+                        className="w-full rounded-xl border border-slate-200/80 bg-white px-3 py-2.5 text-left text-xs font-medium leading-snug text-slate-700 transition-colors hover:border-[#007bff]/35 hover:bg-blue-50/50 hover:text-[#007bff] disabled:opacity-50"
                       >
                         {s}
                       </button>
@@ -413,16 +621,27 @@ export function DashboardAssistantChat() {
             )}
             {messages.map((msg) =>
               msg.role === "user" ? (
-                <div key={msg.id} className="flex justify-end">
-                  <div className="max-w-[88%] rounded-2xl rounded-tr-md bg-[#007bff] px-3.5 py-2.5 text-sm leading-relaxed text-white shadow-sm shadow-blue-500/15">
-                    <p className="whitespace-pre-wrap">{msg.content}</p>
+                <div key={msg.id} className="flex justify-end gap-2.5">
+                  <div className="min-w-0 max-w-[calc(100%-2.75rem)]">
+                    <p className="mb-1 text-right text-[11px] font-semibold text-slate-500">
+                      {userLabel}
+                    </p>
+                    <div className="rounded-2xl rounded-tr-md bg-[#007bff] px-3.5 py-2.5 text-sm leading-relaxed text-white">
+                      <p className="whitespace-pre-wrap">{msg.content}</p>
+                    </div>
                   </div>
+                  <UserAvatar user={user} className="h-9 w-9" />
                 </div>
               ) : (
                 <div key={msg.id} className="flex gap-2.5">
                   <AssistantMark />
-                  <div className="min-w-0 max-w-[calc(100%-2.75rem)] rounded-2xl rounded-tl-md border border-slate-200/80 bg-white px-3.5 py-2.5 text-sm leading-relaxed text-slate-800 shadow-sm">
-                    <p className="whitespace-pre-wrap">{msg.content}</p>
+                  <div className="min-w-0 max-w-[calc(100%-2.75rem)]">
+                    <p className="mb-1 text-[11px] font-semibold text-slate-500">
+                      Impact Assistant
+                    </p>
+                    <div className="rounded-2xl rounded-tl-md border border-slate-200/80 bg-white px-3.5 py-2.5 text-sm leading-relaxed text-slate-800">
+                      <p className="whitespace-pre-wrap">{msg.content}</p>
+                    </div>
                   </div>
                 </div>
               ),
@@ -489,8 +708,18 @@ export function DashboardAssistantChat() {
               compliance team.
             </p>
           </footer>
+          {!maximized ? (
+            <div
+              className="dashboard-assistant-resize-handle"
+              onPointerDown={startPanelResize}
+              title="Resize"
+              aria-label="Resize chat window"
+              role="separator"
+              aria-orientation="horizontal"
+            />
+          ) : null}
         </div>
-      )}
+      ) : null}
     </>
   );
 }

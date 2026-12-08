@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import { BrandLogo } from "@/components/BrandLogo";
 import { isDashboardNavActive } from "@/lib/dashboardNav";
 
 type NavLink = {
@@ -358,8 +359,6 @@ function groupsFromPermissions(permissions: readonly string[]): NavGroup[] {
 
   const workflow: NavLink[] = [];
   if (allow("import_cases.view")) workflow.push(mainNavLinks[1]);
-  if (allow("upload.edit")) workflow.push(mainNavLinks[3]);
-  if (allow("history.view")) workflow.push(mainNavLinks[4]);
   if (workflow.length > 0) {
     groups.push({
       id: "workflow",
@@ -381,14 +380,19 @@ function groupsFromPermissions(permissions: readonly string[]): NavGroup[] {
     groups.push({ id: "tools", label: "Reference & tools", links: tools });
   }
 
+  const iam: NavLink[] = [];
+  if (allow("users.view")) iam.push(usersNavLink);
+  if (allow("roles.manage")) iam.push(rolesNavLink);
+  if (iam.length > 0) {
+    groups.push({ id: "iam", label: "IAM", links: iam });
+  }
+
   const management: NavLink[] = [];
-  if (allow("users.view")) management.push(usersNavLink);
   if (allow("suppliers.view")) management.push(suppliersNavLink);
   if (allow("demo_requests.view")) management.push(demoRequestsNavLink);
   if (allow("hs_reference.view")) management.push(adminNavLink);
   if (allow("vdd.view")) management.push(vddNavLink);
   if (allow("decisions.view")) management.push(decisionsNavLink);
-  if (allow("roles.manage")) management.push(rolesNavLink);
   if (management.length > 0) {
     groups.push({ id: "management", label: "Management", links: management });
   }
@@ -414,9 +418,6 @@ export function getDashboardNavGroups(
   }
 
   const workflowLinks: NavLink[] = [mainNavLinks[1]];
-  if (!options.isAdmin) {
-    workflowLinks.push(mainNavLinks[3], mainNavLinks[4]);
-  }
 
   const overviewLinks: NavLink[] = [mainNavLinks[0]];
   if (options.showNotifications) {
@@ -455,10 +456,22 @@ export function getDashboardNavGroups(
     });
   }
 
-  const managementLinks: NavLink[] = [];
+  const iamLinks: NavLink[] = [];
   if (options.canViewUsers) {
-    managementLinks.push(usersNavLink);
+    iamLinks.push(usersNavLink);
   }
+  if (options.isAdmin) {
+    iamLinks.push(rolesNavLink);
+  }
+  if (iamLinks.length > 0) {
+    groups.push({
+      id: "iam",
+      label: "IAM",
+      links: iamLinks,
+    });
+  }
+
+  const managementLinks: NavLink[] = [];
   if (options.isAdmin) {
     managementLinks.push(
       suppliersNavLink,
@@ -483,6 +496,58 @@ export function getDashboardNavLinks(options: DashboardNavOptions): NavLink[] {
   return getDashboardNavGroups(options).flatMap((g) => g.links);
 }
 
+function navLinkMatchesQuery(link: NavLink, groupLabel: string, query: string): boolean {
+  const q = query.toLowerCase();
+  if (groupLabel.toLowerCase().includes(q)) return true;
+  if (link.label.toLowerCase().includes(q)) return true;
+  const path = link.href.replace(/^\/dashboard\/?/, "").replace(/-/g, " ");
+  return path.toLowerCase().includes(q);
+}
+
+/** Filter sidebar groups (and optional settings link) by search text. */
+export function filterDashboardNavGroups(
+  groups: NavGroup[],
+  query: string,
+  settings: NavLink = settingsLink,
+): { groups: NavGroup[]; showSettings: boolean } {
+  const trimmed = query.trim();
+  if (!trimmed) {
+    return { groups, showSettings: true };
+  }
+
+  const filtered = groups
+    .map((group) => ({
+      ...group,
+      links: group.links.filter((link) =>
+        navLinkMatchesQuery(link, group.label, trimmed),
+      ),
+    }))
+    .filter((group) => group.links.length > 0);
+
+  const showSettings = navLinkMatchesQuery(settings, "Account", trimmed);
+
+  return { groups: filtered, showSettings };
+}
+
+function SidebarSearchIcon() {
+  return (
+    <svg
+      className="h-4 w-4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      viewBox="0 0 24 24"
+      aria-hidden
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M21 21l-4.35-4.35M11 18a7 7 0 100-14 7 7 0 000 14z"
+      />
+    </svg>
+  );
+}
+
 export function DashboardSidebar({
   isAdmin = false,
   isAssessor = false,
@@ -499,7 +564,8 @@ export function DashboardSidebar({
   permissions?: readonly string[];
 }) {
   const pathname = usePathname();
-  const groups = getDashboardNavGroups({
+  const [navQuery, setNavQuery] = useState("");
+  const allGroups = getDashboardNavGroups({
     isAdmin,
     isAssessor,
     isClient,
@@ -507,38 +573,38 @@ export function DashboardSidebar({
     showNotifications,
     permissions,
   });
+  const { groups, showSettings } = useMemo(
+    () => filterDashboardNavGroups(allGroups, navQuery),
+    [allGroups, navQuery],
+  );
+  const searching = navQuery.trim().length > 0;
+  const noResults = searching && groups.length === 0 && !showSettings;
 
   return (
-    <aside className="hidden lg:flex w-[17rem] shrink-0 flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white sticky top-[4.5rem] max-h-[calc(100vh-6rem)] lg:ml-3">
-      <div className="border-b border-slate-200/25 bg-linear-to-br from-slate-50/80 via-white to-blue-50/30 px-5 py-4">
-        <div className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#007bff]/10 text-[#007bff]">
-            <svg
-              className="h-4 w-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              viewBox="0 0 24 24"
-              role="img"
-              aria-label="Navigation menu"
-            >
-              <title>Navigation menu</title>
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M4 6h16M4 12h10M4 18h6"
-              />
-            </svg>
+    <aside className="sticky top-4 z-30 hidden max-h-[calc(100vh-2rem)] w-[17rem] shrink-0 flex-col overflow-hidden rounded-2xl border border-slate-200/70 bg-white lg:flex">
+      <div className="border-b border-slate-200/25 px-5 py-4">
+        <BrandLogo href="/dashboard" size="md" className="shrink-0" />
+        <p className="mt-2 truncate text-xs font-medium text-slate-500">
+          {isClient ? "Shipment tracking" : "HS classification"}
+        </p>
+      </div>
+
+      <div className="border-b border-slate-200/25 px-4 py-3">
+        <label className="relative block">
+          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+            <SidebarSearchIcon />
           </span>
-          <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-              Workspace
-            </p>
-            <p className="truncate text-sm font-semibold text-slate-900">
-              {isClient ? "Shipment tracking" : "HS classification"}
-            </p>
-          </div>
-        </div>
+          <input
+            type="search"
+            value={navQuery}
+            onChange={(e) => setNavQuery(e.target.value)}
+            placeholder="Search…"
+            autoComplete="off"
+            spellCheck={false}
+            className="w-full rounded-xl border border-slate-200/90 bg-slate-50/90 py-2.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-[#007bff]/50 focus:bg-white focus:outline-none focus:ring-[3px] focus:ring-[#007bff]/12"
+            aria-label="Search navigation"
+          />
+        </label>
       </div>
 
       <nav
@@ -546,6 +612,11 @@ export function DashboardSidebar({
         aria-label="Dashboard"
       >
         <div className="flex-1 overflow-y-auto px-2 py-3 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+          {noResults ? (
+            <p className="px-3 py-6 text-center text-sm text-slate-500">
+              No pages match &ldquo;{navQuery.trim()}&rdquo;
+            </p>
+          ) : null}
           {groups.map((group, groupIndex) => (
             <div
               key={group.id}
@@ -578,18 +649,20 @@ export function DashboardSidebar({
             </div>
           ))}
         </div>
-        <div className="shrink-0 border-t border-slate-100 bg-slate-50/40 px-2 py-3">
-          <p className="mb-1.5 px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            Account
-          </p>
-          <SidebarLink
-            href={settingsLink.href}
-            label={settingsLink.label}
-            exact={settingsLink.exact}
-            icon={settingsLink.icon}
-            pathname={pathname}
-          />
-        </div>
+        {showSettings ? (
+          <div className="shrink-0 border-t border-slate-100 bg-slate-50/40 px-2 py-3">
+            <p className="mb-1.5 px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Account
+            </p>
+            <SidebarLink
+              href={settingsLink.href}
+              label={settingsLink.label}
+              exact={settingsLink.exact}
+              icon={settingsLink.icon}
+              pathname={pathname}
+            />
+          </div>
+        ) : null}
       </nav>
     </aside>
   );

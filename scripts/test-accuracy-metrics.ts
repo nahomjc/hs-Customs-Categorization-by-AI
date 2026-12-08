@@ -179,6 +179,7 @@ test("dashboard math: kept suggestion, reviewer changes, sources, warnings, corr
 test("accuracy page markup uses stored wording and no shadows", () => {
   const empty = renderToStaticMarkup(
     createElement(AccuracyDashboard, {
+      rangeLabel: "Jan 1 – Jan 7, 2026",
       data: {
         summary: summarizeAccuracy([]),
         reviewBacklog: 0,
@@ -194,7 +195,7 @@ test("accuracy page markup uses stored wording and no shadows", () => {
   assert.match(empty, /No products were classified in this period/);
   assert.match(empty, /Nothing is waiting for review/);
   assert.match(empty, /Customs price records are not available/);
-  assert.equal(empty.includes("shadow-"), false);
+  assert.equal(/shadow-(sm|md|lg|xl|2xl)\b/.test(empty), false);
 
   const filled = summarizeAccuracy([
     fact({
@@ -208,6 +209,7 @@ test("accuracy page markup uses stored wording and no shadows", () => {
   ]);
   const html = renderToStaticMarkup(
     createElement(AccuracyDashboard, {
+      rangeLabel: "Jan 1 – Jan 7, 2026",
       data: {
         summary: filled,
         reviewBacklog: 2,
@@ -221,10 +223,10 @@ test("accuracy page markup uses stored wording and no shadows", () => {
     }),
   );
   assert.match(html, /Approved as first suggestion/);
-  assert.match(html, /Past decisions/);
+  assert.match(html, /\bAI\b/);
   assert.match(html, /still waiting for a decision/);
   assert.match(html, /No product in this period has an invoice price/);
-  assert.equal(html.includes("shadow-"), false);
+  assert.equal(/shadow-(sm|md|lg|xl|2xl)\b/.test(html), false);
 });
 
 test("empty period does not invent percentages", () => {

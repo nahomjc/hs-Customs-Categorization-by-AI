@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { DashButton } from "@/components/dashboard/ui";
+import { DashButton, Skeleton } from "@/components/dashboard/ui";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -23,36 +24,98 @@ const fieldClass =
   "w-full min-h-10 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 focus:border-[#007bff] focus:outline-none focus:ring-[3px] focus:ring-[#007bff]/12";
 
 type DeclarationTaxSectionProps = {
-  caseId: string;
   estimate: TaxEstimateView | null;
   loading: boolean;
   loadError?: string | null;
-  onEstimate: (estimate: TaxEstimateView) => void;
 };
 
+/** Summary totals on the grouping step; freight/insurance entry is in {@link DutyAndTaxInputsDialog}. */
 export function DeclarationTaxSection({
-  caseId,
   estimate,
   loading,
   loadError,
-  onEstimate,
 }: DeclarationTaxSectionProps) {
+  return (
+    <section className="border-b border-slate-100 px-5 py-4">
+      <h3 className="text-sm font-semibold text-slate-900">Estimated duty and tax</h3>
+      <p className="mt-1 text-sm text-slate-600">
+        CIF is invoice value plus freight and insurance. Use{" "}
+        <span className="font-medium text-slate-800">Duty and tax</span> above to
+        enter figures; nothing is assumed when a field is left blank.
+      </p>
+      {loading ? (
+        <div className="mt-3 flex flex-wrap gap-2" aria-busy="true">
+          <Skeleton className="h-7 w-44 rounded-full" />
+          <Skeleton className="h-7 w-56 rounded-full" />
+        </div>
+      ) : null}
+      {loadError ? <p className="mt-3 text-sm text-amber-800">{loadError}</p> : null}
+      {estimate?.missingMessage ? (
+        <p className="mt-3 text-sm font-medium text-amber-800" role="status">
+          {estimate.missingMessage}
+        </p>
+      ) : null}
+      {estimate && !loading ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <TotalPill
+            label="Tax on the invoice price"
+            basis={estimate.caseInvoice}
+            currency={estimate.currencyCode}
+            applied={estimate.etbConversionApplied}
+          />
+          <TotalPill
+            label={
+              estimate.caseLikelyProductCount > 0
+                ? `Tax on the likely customs price (${estimate.caseLikelyProductCount} of ${estimate.caseProductCount} products)`
+                : "Tax on the likely customs price"
+            }
+            basis={estimate.caseLikely}
+            currency={estimate.currencyCode}
+            applied={estimate.etbConversionApplied}
+            empty="No past customs price for these products"
+          />
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+type DutyAndTaxInputsDialogProps = {
+  caseId: string;
+  estimate: TaxEstimateView | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onEstimate: (estimate: TaxEstimateView) => void;
+};
+
+export function DutyAndTaxInputsDialog({
+  caseId,
+  estimate,
+  open,
+  onOpenChange,
+  onEstimate,
+}: DutyAndTaxInputsDialogProps) {
   const [saving, setSaving] = useState(false);
   const [freightMode, setFreightMode] = useState<MoneyMode>("amount");
   const [freightValue, setFreightValue] = useState("");
   const [insuranceMode, setInsuranceMode] = useState<MoneyMode>("amount");
   const [insuranceValue, setInsuranceValue] = useState("");
   const [exchangeRate, setExchangeRate] = useState("");
-  const [syncedCase, setSyncedCase] = useState<string | null>(null);
 
-  if (estimate && syncedCase !== `${caseId}:${estimate.freightValue}:${estimate.insuranceValue}:${estimate.exchangeRateEtb}`) {
-    setSyncedCase(`${caseId}:${estimate.freightValue}:${estimate.insuranceValue}:${estimate.exchangeRateEtb}`);
+  useEffect(() => {
+    if (!open || !estimate) return;
     setFreightMode(estimate.freightMode ?? "amount");
-    setFreightValue(estimate.freightValue == null ? "" : String(estimate.freightValue));
+    setFreightValue(
+      estimate.freightValue == null ? "" : String(estimate.freightValue),
+    );
     setInsuranceMode(estimate.insuranceMode ?? "amount");
-    setInsuranceValue(estimate.insuranceValue == null ? "" : String(estimate.insuranceValue));
-    setExchangeRate(estimate.exchangeRateEtb == null ? "" : String(estimate.exchangeRateEtb));
-  }
+    setInsuranceValue(
+      estimate.insuranceValue == null ? "" : String(estimate.insuranceValue),
+    );
+    setExchangeRate(
+      estimate.exchangeRateEtb == null ? "" : String(estimate.exchangeRateEtb),
+    );
+  }, [open, caseId, estimate]);
 
   async function save() {
     const freight = freightValue.trim() === "" ? null : Number(freightValue);
@@ -83,6 +146,7 @@ export function DeclarationTaxSection({
       if (!res.ok) throw new Error(json.error ?? "Could not save");
       onEstimate(json);
       toast.success("Freight and insurance saved");
+      onOpenChange(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not save");
     } finally {
@@ -94,97 +158,86 @@ export function DeclarationTaxSection({
   const showEtbField = currency !== "ETB";
 
   return (
-    <section className="border-b border-slate-100 px-5 py-4">
-      <h3 className="text-sm font-semibold text-slate-900">Duty and tax</h3>
-      <p className="mt-1 text-sm text-slate-600">
-        CIF is the invoice value plus the freight and insurance you enter.
-        Nothing is assumed when a figure is left blank.
-      </p>
-      {loading ? <p className="mt-3 text-sm text-slate-500">Loading tax figures…</p> : null}
-      {loadError ? <p className="mt-3 text-sm text-amber-800">{loadError}</p> : null}
-      <div className="mt-3 grid gap-3 lg:grid-cols-3">
-        <MoneyEntry
-          label="Freight"
-          mode={freightMode}
-          onMode={setFreightMode}
-          value={freightValue}
-          onValue={setFreightValue}
-          currency={currency}
-        />
-        <MoneyEntry
-          label="Insurance"
-          mode={insuranceMode}
-          onMode={setInsuranceMode}
-          value={insuranceValue}
-          onValue={setInsuranceValue}
-          currency={currency}
-        />
-        {showEtbField ? (
-          <label className="block">
-            <span className="mb-1.5 block text-xs font-medium text-slate-600">
-              Exchange rate to ETB
-            </span>
-            <input
-              type="number"
-              min={0}
-              step="0.0001"
-              value={exchangeRate}
-              onChange={(e) => setExchangeRate(e.target.value)}
-              className={fieldClass}
-              aria-label="Exchange rate to ETB"
-            />
-            <span className="mt-1 block text-xs text-slate-500">
-              Optional. 1 {currency ?? "currency unit"} in birr. Leave blank to keep totals in the invoice currency.
-            </span>
-          </label>
-        ) : (
-          <p className="self-end text-xs text-slate-500">
-            Amounts are already in birr, so no exchange rate is applied.
-          </p>
-        )}
-      </div>
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <DashButton
-          type="button"
-          className="!px-3 !py-1.5 text-xs"
-          onClick={() => void save()}
-          disabled={saving || estimate?.storageAvailable === false}
-        >
-          {saving ? "Saving…" : "Save freight and insurance"}
-        </DashButton>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[min(85dvh,44rem)] overflow-y-auto shadow-none! sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Duty and tax</DialogTitle>
+          <DialogDescription>
+            Enter freight and insurance for this shipment. CIF drives duty and tax
+            estimates on each declaration group.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-4 sm:grid-cols-1">
+          <MoneyEntry
+            label="Freight"
+            mode={freightMode}
+            onMode={setFreightMode}
+            value={freightValue}
+            onValue={setFreightValue}
+            currency={currency}
+          />
+          <MoneyEntry
+            label="Insurance"
+            mode={insuranceMode}
+            onMode={setInsuranceMode}
+            value={insuranceValue}
+            onValue={setInsuranceValue}
+            currency={currency}
+          />
+          {showEtbField ? (
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-medium text-slate-600">
+                Exchange rate to ETB
+              </span>
+              <input
+                type="number"
+                min={0}
+                step="0.0001"
+                value={exchangeRate}
+                onChange={(e) => setExchangeRate(e.target.value)}
+                className={fieldClass}
+                aria-label="Exchange rate to ETB"
+              />
+              <span className="mt-1 block text-xs text-slate-500">
+                Optional. 1 {currency ?? "currency unit"} in birr. Leave blank to
+                keep totals in the invoice currency.
+              </span>
+            </label>
+          ) : (
+            <p className="text-xs text-slate-500">
+              Amounts are already in birr, so no exchange rate is applied.
+            </p>
+          )}
+        </div>
         {estimate?.storageAvailable === false ? (
           <p className="text-xs text-amber-800">
             Freight and insurance cannot be saved until the tax tables are added.
           </p>
         ) : null}
-      </div>
-      {estimate?.missingMessage ? (
-        <p className="mt-3 text-sm font-medium text-amber-800" role="status">
-          {estimate.missingMessage}
-        </p>
-      ) : null}
-      {estimate ? (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <TotalPill
-            label="Tax on the invoice price"
-            basis={estimate.caseInvoice}
-            currency={estimate.currencyCode}
-            applied={estimate.etbConversionApplied}
-          />
-          <TotalPill
-            label={
-              estimate.caseLikelyProductCount > 0
-                ? `Tax on the likely customs price (${estimate.caseLikelyProductCount} of ${estimate.caseProductCount} products)`
-                : "Tax on the likely customs price"
-            }
-            basis={estimate.caseLikely}
-            currency={estimate.currencyCode}
-            applied={estimate.etbConversionApplied}
-            empty="No past customs price for these products"
-          />
-        </div>
-      ) : null}
-    </section>
+        {estimate?.missingMessage ? (
+          <p className="text-sm font-medium text-amber-800" role="status">
+            {estimate.missingMessage}
+          </p>
+        ) : null}
+        <DialogFooter className="gap-2 sm:gap-0">
+          <DashButton
+            type="button"
+            variant="secondary"
+            onClick={() => onOpenChange(false)}
+            disabled={saving}
+          >
+            Cancel
+          </DashButton>
+          <DashButton
+            type="button"
+            onClick={() => void save()}
+            disabled={saving || estimate?.storageAvailable === false}
+          >
+            {saving ? "Saving…" : "Save"}
+          </DashButton>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

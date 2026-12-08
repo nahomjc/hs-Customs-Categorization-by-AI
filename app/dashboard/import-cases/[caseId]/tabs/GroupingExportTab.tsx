@@ -54,6 +54,7 @@ import {
 } from "@/lib/import-cases/constants";
 import {
   DeclarationTaxSection,
+  DutyAndTaxInputsDialog,
   PriceRiskBadge,
   TaxBreakdownDialog,
 } from "@/components/dashboard/import-case/DeclarationTaxSection";
@@ -153,6 +154,7 @@ export function GroupingExportTab({
   const [taxLoading, setTaxLoading] = useState(true);
   const [taxError, setTaxError] = useState<string | null>(null);
   const [taxGroupId, setTaxGroupId] = useState<string | null>(null);
+  const [dutyTaxOpen, setDutyTaxOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -367,17 +369,18 @@ export function GroupingExportTab({
         <DashButton
           type="button"
           variant="secondary"
-          className="!px-3 !py-1.5 text-xs"
           onClick={() => setDownloadMenu((cur) => (cur === id ? null : id))}
           disabled={exporting}
         >
           {exporting ? "Exporting…" : "Download"}
-          <span className="text-[10px] opacity-70">▾</span>
+          <span className="text-xs opacity-70" aria-hidden>
+            ▾
+          </span>
         </DashButton>
         {open ? (
           <div
             role="menu"
-            className={`absolute z-30 mt-1 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg ${
+            className={`absolute z-30 mt-1 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 ${
               align === "right" ? "right-0" : "left-0"
             }`}
           >
@@ -409,7 +412,6 @@ export function GroupingExportTab({
           <div className="flex flex-wrap items-center gap-2">
             <DashButton
               variant="primary"
-              className="!px-3 !py-1.5 text-xs"
               onClick={handleGroup}
               disabled={grouping}
             >
@@ -418,6 +420,20 @@ export function GroupingExportTab({
                 : groupings.length > 0
                   ? "Re-group"
                   : "Run grouping"}
+            </DashButton>
+            <DashButton
+              type="button"
+              variant="secondary"
+              onClick={() => setDutyTaxOpen(true)}
+              disabled={taxLoading}
+            >
+              Duty and tax
+              {estimate?.missingMessage ? (
+                <span
+                  className="ml-0.5 inline-block h-2 w-2 rounded-full bg-amber-500"
+                  aria-label="Freight or insurance missing"
+                />
+              ) : null}
             </DashButton>
             {groupings.length > 0 ? <DownloadMenu id="header" /> : null}
           </div>
@@ -437,10 +453,16 @@ export function GroupingExportTab({
       ) : null}
 
       <DeclarationTaxSection
-        caseId={caseId}
         estimate={estimate}
         loading={taxLoading}
         loadError={taxError}
+      />
+
+      <DutyAndTaxInputsDialog
+        caseId={caseId}
+        estimate={estimate}
+        open={dutyTaxOpen}
+        onOpenChange={setDutyTaxOpen}
         onEstimate={setEstimate}
       />
 

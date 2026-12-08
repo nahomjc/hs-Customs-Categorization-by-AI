@@ -199,7 +199,7 @@ export function SuppliersTable({
       <Dialog open={showCreate} onOpenChange={closeDrawer}>
         <DialogContent
           showClose
-          className="!fixed !inset-y-0 !right-0 !left-auto !top-0 !flex !h-full !max-h-none !w-full !max-w-md !translate-x-0 !translate-y-0 !flex-col !gap-0 !rounded-none !border-y-0 !border-l !border-r-0 !border-slate-200 !bg-white !p-0 !shadow-xl sm:!max-w-md"
+          className="!fixed !inset-y-0 !right-0 !left-auto !top-0 !flex !h-full !max-h-none !w-full !max-w-md !translate-x-0 !translate-y-0 !flex-col !gap-0 !rounded-none !border-y-0 !border-l !border-r-0 !border-slate-200 !bg-white !p-0 !shadow-none sm:!max-w-md"
         >
           <DialogHeader className="border-b border-slate-100 px-5 py-4 text-left">
             <DialogTitle>Add supplier</DialogTitle>

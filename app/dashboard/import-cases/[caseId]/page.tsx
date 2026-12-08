@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { AccessDenied } from "@/components/dashboard/AccessDenied";
 import { Suspense } from "react";
 import { eq } from "drizzle-orm";
+import { DashboardPageBreadcrumbTail } from "@/components/dashboard/DashboardBreadcrumbTail";
 import {
   ImportCaseBentoHeader,
   type CaseInvoiceValue,
@@ -183,6 +184,13 @@ export default async function ImportCaseDetailPage({ params }: PageProps) {
 
   return (
     <div className="space-y-4">
+      <DashboardPageBreadcrumbTail
+        items={[
+          { label: "Classification workflow" },
+          { label: "Import cases", href: "/dashboard/import-cases" },
+          { label: importCase.caseNumber },
+        ]}
+      />
       <ImportCaseBentoHeader
         importCase={importCase}
         stats={stats}

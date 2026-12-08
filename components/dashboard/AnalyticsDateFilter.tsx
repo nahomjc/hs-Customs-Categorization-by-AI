@@ -2,7 +2,8 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { dashDateInputClass } from "@/components/dashboard/ui";
+import { AnalyticsDatePickerField } from "@/components/dashboard/AnalyticsDatePickerField";
+import { BentoCard } from "@/components/dashboard/bento/BentoCard";
 import { toDateKey } from "@/lib/dashboard-analytics-utils";
 
 type Preset = {
@@ -103,7 +104,7 @@ export function AnalyticsDateFilter({
   })?.id;
 
   return (
-    <div className="rounded-2xl border border-slate-200/70 bg-white p-4 sm:p-5">
+    <BentoCard className="p-4 sm:p-5" padded={false} label="Date range">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
         <div className="min-w-0 flex-1">
           <p className="mb-2.5 text-[11px] font-bold uppercase tracking-widest text-slate-400">
@@ -130,43 +131,31 @@ export function AnalyticsDateFilter({
           </div>
         </div>
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <label className="block">
-            <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              From
-            </span>
-            <input
-              type="date"
-              value={draftFrom}
-              max={draftTo}
-              onChange={(e) => setDraftFrom(e.target.value)}
-              className={`${dashDateInputClass} sm:w-auto`}
-            />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              To
-            </span>
-            <input
-              type="date"
-              value={draftTo}
-              min={draftFrom}
-              max={toDateKey(startOfToday())}
-              onChange={(e) => setDraftTo(e.target.value)}
-              className={`${dashDateInputClass} sm:w-auto`}
-            />
-          </label>
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+          <AnalyticsDatePickerField
+            label="From"
+            value={draftFrom}
+            max={draftTo}
+            onChange={setDraftFrom}
+          />
+          <AnalyticsDatePickerField
+            label="To"
+            value={draftTo}
+            min={draftFrom}
+            max={toDateKey(startOfToday())}
+            onChange={setDraftTo}
+          />
           <button
             type="button"
             onClick={() => {
               if (draftFrom && draftTo) apply(draftFrom, draftTo);
             }}
-            className="shrink-0 rounded-xl bg-[#007bff] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0069d9]"
+            className="h-10 shrink-0 rounded-xl bg-[#007bff] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#0069d9]"
           >
             Apply range
           </button>
         </div>
       </div>
-    </div>
+    </BentoCard>
   );
 }

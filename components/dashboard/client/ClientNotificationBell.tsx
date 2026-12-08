@@ -77,7 +77,7 @@ export function ClientNotificationBell({
         <div
           role="dialog"
           aria-label="Shipment notifications"
-          className="absolute right-0 z-50 mt-2 w-[min(100vw-1.5rem,22rem)] overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-lg"
+          className="absolute right-0 z-50 mt-2 w-[min(100vw-1.5rem,22rem)] overflow-hidden rounded-2xl border border-slate-200/80 bg-white"
         >
           <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
             <div>

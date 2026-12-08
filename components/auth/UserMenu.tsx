@@ -23,9 +23,43 @@ function getInitials(name?: string, email?: string) {
   return "?";
 }
 
+/** Account photo or initials — same source as the header user menu. */
+export function UserAvatar({
+  user,
+  className = "h-9 w-9",
+}: {
+  user: UserMenuUser;
+  className?: string;
+}) {
+  const initials = getInitials(user.name, user.email);
+  const label = user.name?.trim() || user.email;
+
+  if (user.avatarUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- remote avatar URLs
+      <img
+        src={user.avatarUrl}
+        alt=""
+        title={label}
+        className={`shrink-0 rounded-full border border-slate-200 object-cover ${className}`}
+      />
+    );
+  }
+
+  return (
+    <span
+      title={label}
+      className={`flex shrink-0 items-center justify-center rounded-full border border-indigo-600/20 bg-gradient-to-br from-indigo-600 to-violet-600 text-xs font-semibold text-white ${className}`}
+      aria-hidden
+    >
+      {initials}
+    </span>
+  );
+}
+
 type UserMenuProps = {
   user: UserMenuUser;
-  variant?: "default" | "landing-pill";
+  variant?: "default" | "landing-pill" | "dashboard-header";
   isClient?: boolean;
   /** Client + admin: cases where this user is the linked recipient. */
   showMyShipmentsLink?: boolean;
@@ -43,6 +77,7 @@ export function UserMenu({
   const displayName = user.name || user.email;
   const initials = getInitials(user.name, user.email);
   const isLandingPill = variant === "landing-pill";
+  const isDashboardHeader = variant === "dashboard-header";
 
   useEffect(() => {
     if (!open) return;
@@ -73,10 +108,24 @@ export function UserMenu({
         className={
           isLandingPill
             ? "flex items-center gap-3 rounded-full py-1 pl-1 pr-2 transition-colors hover:bg-gray-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007bff]/30"
-            : "flex items-center gap-2.5 rounded-full border border-transparent py-1 pl-2 pr-1.5 transition-colors hover:border-slate-200 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30"
+            : isDashboardHeader
+              ? "flex items-center gap-3 rounded-xl py-1 pl-2 pr-1 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007bff]/25"
+              : "flex items-center gap-2.5 rounded-full border border-transparent py-1 pl-2 pr-1.5 transition-colors hover:border-slate-200 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30"
         }
       >
-        {isLandingPill ? (
+        {isDashboardHeader ? (
+          <>
+            <span className="hidden min-w-0 text-right sm:block">
+              <span className="block max-w-[12rem] truncate text-sm font-semibold text-slate-900">
+                {displayName}
+              </span>
+              <span className="block max-w-[12rem] truncate text-xs text-slate-500">
+                {user.email}
+              </span>
+            </span>
+            <UserAvatar user={user} className="h-10 w-10" />
+          </>
+        ) : isLandingPill ? (
           <>
             {user.avatarUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -120,7 +169,11 @@ export function UserMenu({
         )}
         <svg
           className={`h-4 w-4 shrink-0 transition-transform ${
-            isLandingPill ? "text-gray-500" : "hidden text-slate-400 sm:block"
+            isLandingPill
+              ? "text-gray-500"
+              : isDashboardHeader
+                ? "hidden"
+                : "hidden text-slate-400 sm:block"
           } ${open ? "rotate-180" : ""}`}
           fill="none"
           stroke="currentColor"
@@ -135,7 +188,7 @@ export function UserMenu({
       {open ? (
         <div
           role="menu"
-          className="absolute right-0 mt-2 w-52 rounded-xl border border-gray-100 bg-white shadow-lg py-1 z-[100]"
+          className="absolute right-0 mt-2 w-52 rounded-xl border border-gray-100 bg-white py-1 z-[100]"
         >
           <div className="px-3 py-2.5 border-b border-gray-100">
             <p className="text-sm font-medium text-gray-900 truncate">
