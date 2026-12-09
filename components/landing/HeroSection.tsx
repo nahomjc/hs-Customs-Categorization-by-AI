@@ -59,13 +59,15 @@ export function HeroSection() {
                 variants={fadeUp}
                 className="flex justify-center lg:justify-start"
               >
-                <span className="inline-flex items-center gap-2 rounded-full bg-gray-100/90 px-3.5 py-1.5 text-xs font-medium text-gray-600 ring-1 ring-gray-200/80">
+                <span className="inline-flex max-w-full items-center gap-2 rounded-full bg-gray-100/90 px-3.5 py-1.5 text-xs font-medium leading-snug text-gray-600 ring-1 ring-gray-200/80">
                   <CountryFlag
                     code="et"
                     title="Ethiopia"
-                    className="h-3.5 w-[1.35rem] object-cover rounded-[2px] shadow-sm ring-1 ring-black/5"
+                    className="h-3.5 w-[1.35rem] shrink-0 object-cover rounded-[2px] shadow-sm ring-1 ring-black/5"
                   />
-                  Impact Logistics
+                  <span className="min-w-0 text-balance">
+                    AI-powered customs compliance platform
+                  </span>
                 </span>
               </motion.div>
 
@@ -84,10 +86,10 @@ export function HeroSection() {
 
               <motion.p
                 variants={fadeUp}
-                className="mt-6 text-base sm:text-lg text-gray-500 max-w-md mx-auto lg:mx-0 leading-relaxed"
+                className="mt-6 text-base sm:text-lg text-gray-500 max-w-lg mx-auto lg:mx-0 leading-relaxed text-pretty"
               >
-                Upload packing lists and get HS-code grouped files , built for
-                customs brokers and trade teams.
+                An AI-powered customs compliance platform for tariff (HS)
+                classification, duty estimates and document checks.
               </motion.p>
 
               <motion.div
